@@ -44,7 +44,6 @@ services:
       - DB_PORT=$PSQL_DOCKER_PORT
     post_start:
       - command: ["node", "--run", "bootstrap-sequelize-cli"]
-      - command: ["npx", "sequelize-cli", "db:migrate"]
   fe:
     build: ./fe
     container_name: fes
