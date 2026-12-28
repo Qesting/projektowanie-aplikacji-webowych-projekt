@@ -1,21 +1,36 @@
-import {type InferAttributes, type InferCreationAttributes, Model, Sequelize} from 'sequelize';
+import {
+  type Association,
+  type BelongsToGetAssociationMixin,
+  type InferAttributes, type InferCreationAttributes, Model, type NonAttribute, Sequelize
+} from 'sequelize';
 import type {EDataTypes} from "./types/EDataTypes.ts";
+import {User} from "./user.ts";
 
-export class Ruling extends Model<InferAttributes<Ruling>, InferCreationAttributes<Ruling>> {
-  /**
-   * Helper method for defining associations.
-   * This method is not a part of Sequelize lifecycle.
-   * The `models/index` file will call this method automatically.
-   */
-  static associate(models: any) {
-    // define association here
-  }
-
+export class Ruling extends Model<
+  InferAttributes<Ruling, { omit: 'user'|'reviewer' }>,
+  InferCreationAttributes<Ruling, { omit: 'user'|'reviewer' }>
+> {
   declare id: string
   declare userId: string
   declare appliedBy: string
   declare reason: string
   declare type: 'WARN'|'SUSP'|'BAN'
+
+  declare user: NonAttribute<User>
+  declare getUser: BelongsToGetAssociationMixin<User>
+
+  declare reviewer: NonAttribute<User>
+  declare getReviewer: BelongsToGetAssociationMixin<User>
+
+  declare static associations: {
+    user: Association<Ruling, User>,
+    reviewer: Association<Ruling, User>
+  }
+
+  static associate() {
+    Ruling.belongsTo(User, { targetKey: 'id', foreignKey: 'userId', as: 'user' })
+    Ruling.belongsTo(User, { targetKey: 'id', foreignKey: 'appliedBy', as: 'reviewer' })
+  }
 }
 
 export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
