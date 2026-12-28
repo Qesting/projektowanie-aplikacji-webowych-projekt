@@ -1,23 +1,16 @@
 'use strict';
 import type {EDataTypes} from "./types/EDataTypes.ts";
 
-import {Sequelize, Model, type InferAttributes, type InferCreationAttributes} from 'sequelize';
+import {Sequelize, Model, type InferAttributes, type InferCreationAttributes, type ForeignKey} from 'sequelize';
 
 export class Comment extends Model<InferAttributes<Comment>, InferCreationAttributes<Comment>> {
-  /**
-   * Helper method for defining associations.
-   * This method is not a part of Sequelize lifecycle.
-   * The `models/index` file will call this method automatically.
-   */
-  static associate(models: any) {
-    // define association here
-  }
-
   declare id: string
   declare userId: string
   declare postId: string
-  declare parentId: string|null
+  declare parentId: ForeignKey<Comment>
   declare content: string
+
+   // parent is not retrieved from database — only a link to the parent will appear
 }
 
 export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
