@@ -10,19 +10,19 @@ import {
 } from "sequelize";
 import {type EDataTypes} from "./types/EDataTypes.ts";
 import {User} from "./user.ts";
-import {type Request} from "express"
-import {createHmac, randomBytes} from "node:crypto";
+import type Request from "../session/Request.ts"
+import Token from "../session/Token.ts";
 
-// TODO: extract API token operations to a separate class
-// TODO: make API token JWT
+// DONE: extract API token operations to a separate class
+// TODO?: make API token JWT
 // TODO: implement the session as middleware
 
 export class Session extends Model<
   InferAttributes<Session, { omit: 'user' }>,
   InferCreationAttributes<Session, { omit: 'user' }>
 > {
-  declare key: string
-  declare userId: string
+  declare token: string
+  declare userId?: string
   declare ipAddress: string
   declare userAgent: string
   declare payload: string
@@ -50,34 +50,33 @@ export class Session extends Model<
    * @returns a record containing the Session and its unhashed key
    * @throws ReferenceError when either `Request.ip` or the `User-Agent` header are undefined
    */
-  static make(user: User, request: Request): {
-    key: string,
+  static make(request: Request, user: User|null): {
+    token: string,
     session: Session
   } {
-    const key = randomBytes(4).toHex()
-    const pepper = process.env.pepper ?? ''
-    const hmac = createHmac('sha-256', pepper)
-    const hash = hmac.update(key).digest().toHex()
+    const token = request._session.getToken().populate()
+    const hash = token.hash()
 
     let ip, agent
     if (!(ip = request.ip)) {
       throw new ReferenceError('The Request.ip field is undefined')
     }
+    ip = ip.substring(ip.lastIndexOf(':') + 1) // extract the IPv4 address
     if (!(agent = request.get('user-agent'))) {
       throw new ReferenceError('The User-Agent header is not set in the Request')
     }
 
     const session = Session.build({
-      key: hash,
-      userId: user.id,
+      token: hash,
+      userId: user?.id,
       ipAddress: ip,
       userAgent: agent,
-      payload: "{}",
+      payload: "",
       lastActivity: Date.now()
     })
 
     return {
-      key: key,
+      token: token.getValue(),
       session: session
     }
   }
@@ -88,36 +87,29 @@ export class Session extends Model<
    * The Request must have a valid `ip` field and `Access: Bearer` and `User-Agent` headers set
    *
    * @param request
+   * @param token
    *
    * @returns a promise resolving to the matched Session object or `null`
    * @throws ReferenceError when one of the required Request parameters is undefined
    * @throws Error when the `Authorization` header is formatted improperly
    */
-  static async match(request: Request): Promise<Session|null> {
-    const keyHeader = request.get('Authorization')
-    if (!keyHeader) {
-      throw new ReferenceError('The Authorization header is not set in the Request')
-    }
-    const key = keyHeader.match(/(<=?Bearer ).[0-9a-f]{16}/)?.[0]
-    if (!key) {
-      throw new Error('The Authorization header is formatted improperly')
-    }
+  static async match(request: Request, token: Token): Promise<Session|null> {
+    token.obtain(request)
 
     let ip, agent
     if (!(ip = request.ip)) {
       throw new ReferenceError('The Request.ip field is undefined')
     }
+    ip = ip.substring(ip.lastIndexOf(':') + 1) // cut out the IPv4 address
     if (!(agent = request.get('user-agent'))) {
       throw new ReferenceError('The User-Agent header is not set in the Request')
     }
 
-    const pepper = process.env.pepper ?? ''
-    const hmac = createHmac('sha-256', pepper)
-    const hash = hmac.update(key).digest().toHex()
+    const hash = token.hash()
 
     return await Session.findOne({
       where: {
-        key: {
+        token: {
           [Op.eq]: hash
         },
         ipAddress: {
@@ -133,7 +125,7 @@ export class Session extends Model<
 
 export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
   Session.init({
-    key: {
+    token: {
       type: DataTypes.CHAR(64),
       primaryKey: true,
       allowNull: false

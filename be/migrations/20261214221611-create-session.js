@@ -3,14 +3,14 @@
 /** @type {import('sequelize-cli').Migration} */
 export async function up(queryInterface, Sequelize) {
   await queryInterface.createTable('sessions', {
-    id: {
+    token: {
       type: Sequelize.DataTypes.CHAR(64),
       primaryKey: true,
       allowNull: false
     },
     user_id: {
       type: Sequelize.DataTypes.CHAR(26),
-      allowNull: false,
+      allowNull: true,
       references: {
         model: {
           tableName: 'users'
@@ -18,7 +18,7 @@ export async function up(queryInterface, Sequelize) {
         key: 'id'
       }
     },
-    id_address: {
+    ip_address: {
       type: Sequelize.DataTypes.CHAR(45),
       allowNull: false
     },
@@ -30,7 +30,7 @@ export async function up(queryInterface, Sequelize) {
       type: Sequelize.DataTypes.JSON
     },
     last_activity: {
-      type: Sequelize.DataTypes.INTEGER,
+      type: Sequelize.DataTypes.BIGINT,
       allowNull: false,
       defaultValue: Sequelize.literal(`EXTRACT(epoch FROM NOW())::integer`)
     },
