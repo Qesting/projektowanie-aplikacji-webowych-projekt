@@ -1,20 +1,42 @@
-import {Sequelize, Model, type InferAttributes, type InferCreationAttributes} from 'sequelize';
+import {
+  Sequelize,
+  Model,
+  type InferAttributes,
+  type InferCreationAttributes,
+  type ForeignKey,
+  type CreationOptional, type NonAttribute, type HasManyGetAssociationsMixin, type HasManyAddAssociationMixin,
+  type HasManyCreateAssociationMixin, type Association
+} from 'sequelize';
 import type {EDataTypes} from "./types/EDataTypes.ts";
+import {User} from "./user.ts";
+import {Comment} from "./comment.ts";
 
-export class Post extends Model<InferAttributes<Post>, InferCreationAttributes<Post>> {
-  /**
-   * Helper method for defining associations.
-   * This method is not a part of Sequelize lifecycle.
-   * The `models/index` file will call this method automatically.
-   */
-  static associate(models: any) {
-    // define association here
-  }
-
+export class Post extends Model<
+  InferAttributes<Post, { omit: 'user'|'comments' }>,
+  InferCreationAttributes<Post, { omit: 'user'|'comments' }>
+> {
   declare id: string
-  declare userId: string
+  declare userId: ForeignKey<User['id']>
   declare title: string
   declare content: string
+  declare createdAt: CreationOptional<Date>
+  declare updatedAt: CreationOptional<Date>
+
+  declare user: NonAttribute<User>
+
+  declare getComments: HasManyGetAssociationsMixin<Comment>
+  declare addComment: HasManyAddAssociationMixin<Comment, string>
+  declare createComment: HasManyCreateAssociationMixin<Comment, 'postId'>
+
+  declare comments: NonAttribute<Comment[]>
+
+  declare static associations: {
+    comments: Association<Post, Comment>
+  }
+
+  static associate() {
+    Post.hasMany(Comment, { sourceKey: 'id', foreignKey: 'postId', as: 'comments' })
+  }
 }
 
 export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
@@ -35,7 +57,9 @@ export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
     content: {
       type: DataTypes.TEXT,
       allowNull: false
-    }
+    },
+    createdAt: DataTypes.DATE,
+    updatedAt: DataTypes.DATE
   }, {
     sequelize,
     modelName: 'Post',
