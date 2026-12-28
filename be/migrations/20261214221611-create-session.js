@@ -10,7 +10,13 @@ export async function up(queryInterface, Sequelize) {
     },
     user_id: {
       type: Sequelize.DataTypes.CHAR(26),
-      allowNull: false
+      allowNull: false,
+      references: {
+        model: {
+          tableName: 'users'
+        },
+        key: 'id'
+      }
     },
     id_address: {
       type: Sequelize.DataTypes.CHAR(45),
