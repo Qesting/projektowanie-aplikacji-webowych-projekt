@@ -10,6 +10,7 @@ import SessionInterface from "./session/SessionInterface.ts";
 import validator from "validator"
 import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
 import {ulid} from "ulid";
+import rejectIfNotAuthenticated from "./middleware/rejectIfNotAuthenticated.ts";
 
 const app: Express = express(db)
 app.dbi = db
@@ -165,6 +166,20 @@ app.post('/login', rejectIfAuthenticated(), json(), async (req: Request, res: Re
     user: user,
     token: token
   }).status(200)
+})
+
+// @ts-ignore
+app.get('/logout', rejectIfNotAuthenticated(), async (req: Request, res: Response) => {
+  try {
+    await req._session.destroy()
+    res.json({
+      status: 200
+    }).status(200)
+  } catch (e) {
+    res.json({
+      status: 400
+    }).status(400)
+  }
 })
 
 app.listen(3000)

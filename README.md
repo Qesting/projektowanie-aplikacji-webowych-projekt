@@ -9,6 +9,7 @@
     - [User Routes](#user-routes)
         - [[POST] /register](#post-register)
         - [[POST] /login](#post-login)
+        - [[GET] /logout](#get-logout)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -150,6 +151,11 @@ Check credentials and open a session. *NOTE: an incorrect password results in a 
     token: string
 }
 ```
+
+#### [GET] logout
+Destroy an open session. Not that all session data is lost, as the session is deleted from database.
+##### → Middleware
+`rejectIfNotAuthenticated`
 
 ## Middleware
 
