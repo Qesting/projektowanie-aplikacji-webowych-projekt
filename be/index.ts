@@ -1,4 +1,4 @@
-import { type Response } from "express"
+import {json, type Response} from "express"
 import express, { type Express } from "./session/Express.ts";
 import cors from "cors"
 import morgan from "morgan"
@@ -7,6 +7,9 @@ import type Request from "./session/Request.ts"
 import db, {reportIncludeReportable} from "./models/_index.ts"
 import {Op} from "sequelize";
 import SessionInterface from "./session/SessionInterface.ts";
+import validator from "validator"
+import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
+import {ulid} from "ulid";
 
 const app: Express = express(db)
 app.dbi = db
@@ -41,6 +44,78 @@ app.get("/login", async (req: Request, res: Response) => {
     res.status(500)
     res.json({error: 'An error occurred', status: 500})
   }
+})
+
+// @ts-ignore
+app.post('/register', rejectIfAuthenticated(), json(), async (req: Request, res: Response) => {
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const username = validator.trim(req.body?.username ?? '')
+  const password = validator.trim(req.body?.password ?? '')
+  const passwordConfirm = validator.trim(req.body?.passwordConfirm ?? '')
+
+  if (!username) {
+    error('username', 'required')
+  }
+  if (!validator.isLength(username, { min: 4, max: 255 })) {
+    error('username', 'range:4,255')
+  }
+  const isUnique = (await app.dbi.models.User.count({
+    where: {
+      username: {
+        [Op.eq]: username
+      }
+    }
+  })) === 0
+  if (!isUnique) {
+    error('username', 'unique')
+  }
+
+  if (!password) {
+    error('password', 'required')
+  }
+  if (!validator.isLength(password, { min: 8, max: 255 })) {
+    error('password', 'range:8,255')
+  }
+  if (!/\p{Lu}/v.test(password) || !/\p{Ll}/v.test(password)) {
+    error('password', 'password.mixedCase')
+  }
+  if (!/\p{Nd}/v.test(password)) {
+    error('password', 'password.number')
+  }
+  if (!passwordConfirm || !validator.equals(passwordConfirm, password)) {
+    error('password', 'confirm')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const user = await app.dbi.models.User.create({
+    id: ulid(),
+    username: username,
+    password: password,
+    isMod: false,
+  })
+
+  const token = await req._session.open(req, user)
+
+  res.json({
+    status: 200,
+    user: user,
+    token: token
+  }).status(200)
 })
 
 app.listen(3000)
