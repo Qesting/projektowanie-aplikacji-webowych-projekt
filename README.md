@@ -1,20 +1,66 @@
+## Table of Contents
+
+- [Deployment](#deployment)
+- [Environment Reference](#environment-reference)
+    - [Database Options](#database-options)
+    - [Backend Options](#backend-options)
+    - [Frontend Options](#frontend-options)
+- [API Routes](#api-routes)
+    - [User Routes](#user-routes)
+        - [[POST] /register](#post-register)
+- [Middleware](#middleware)
+    - [rejectIfAuthenticated](#rejectifauthenticated)
+    - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
+- [Session API](#session-api)
+    - [Registering](#registering)
+        - [middleware](#middleware-1)
+    - [Retrieving Data](#retrieving-data)
+        - [get](#get)
+        - [all](#all)
+        - [only](#only)
+        - [except](#except)
+        - [pull](#pull)
+    - [Testing Existence](#testing-existence)
+        - [has](#has)
+        - [exists](#exists)
+        - [missing](#missing)
+    - [Saving Data](#saving-data)
+        - [put](#put)
+        - [push](#push)
+        - [increment](#increment)
+        - [decrement](#decrement)
+    - [Flashing Data](#flashing-data)
+        - [flash](#flash)
+        - [reflash](#reflash)
+        - [keep](#keep)
+        - [now](#now)
+    - [Deleting Data](#deleting-data)
+        - [forget](#forget)
+        - [flush](#flush)
+    - [Token and Status Manipulation](#token-and-status-manipulation)
+        - [open](#open)
+        - [regenerate](#regenerate)
+        - [invalidate](#invalidate)
+        - [destroy](#destroy)
+- [Validation API](#validation-api)
+    - [Password Validation](#password-validation)
 ## Deployment
 
-Copy `.env.example` into `.env` and set variables accordingly
+Copy `.env.example` into `.env` and set variables accordingly.
 
-Build and start services
+Build and start services:
 
 ```
 docker compose up --build
 ```
 
-If deploying for the first time, create database
+If deploying for the first time, create database:
 
 ```
 docker compose exec be npx sequelize-cli db:create
 ```
 
-Then run migrations if necessary
+Then run migrations if necessary:
 
 ```
 docker compose exec be npx sequelize-cli db:migrate
@@ -26,14 +72,14 @@ Backend API @ localhost:3000
 
 Frontend @ localhost:8080
 
-## Environment reference
-### Database options
+## Environment Reference
+### Database Options
 - `PSQL_USER`: the user to connect to the PostgreSQL database
 - `PSQL_PASSWD`: `PSQL_USER`'s password
 - `PSQL_DATABASE`: the database to use
 - `PSQL_LOCAL_PORT`: the external `db` port (only inside the compose network)
 - `PSQL_DOCKER_PORT`: the internal `db` port, should not be changed
-### Backend options
+### Backend Options
 - `NODE_LOCAL_PORT`: the external port to serve the backend
 - `NODE_DOCKER_PORT`: the internal `be` port, should not be changed
 - `API_PEPPER`: an additional phrase used during session token hashing
@@ -41,9 +87,56 @@ Frontend @ localhost:8080
 - `API_SESSION_TOKEN_TYPE`: currently only `bearer` is supported
 - `API_SESSION_TOKEN_HASH_ALGO`: the algorithm to use during the hashing of tokens in the database
 - `API_SESSION_TOKEN_BEARER_SIZE`: only matters when `API_SESSION_TOKEN_TYPE` is set to `bearer`; the length of the token in bytes
-### Frontend options
+### Frontend Options
 - `NGINX_LOCAL_PORT`: the external port to serve the frontend
 - `NGINX_DOCKER_PORT`: the internal `fe` port, should not be changed
+
+## API Routes
+
+All successful responses (detailed in the *Response* section of each entry) have an additional `status: 200` field.
+Requests rejected due to validation errors yield responses of following shape:
+```
+{
+    status: 400,
+    errors: Record<string, ValidationRuleKey[]>
+}
+```
+where `ValidationRuleKey` is the string signature of a validation rule (see [Validation API](#validation-api)).
+
+### User Routes
+
+#### [POST] /register
+Create a new user and open a session.
+##### → Middleware
+`rejectIfAuthenticated`, `express.json`
+##### → Request
+```
+{
+    username: string,
+    password: string,
+    passwordConfirm: string
+}
+```
+##### → Validation
+- `username: required; range:4,255; unique:users,username`
+- `password: required; range:8,255; password.mixedCase; password.number; confirm`
+##### → Response
+```
+{
+    user: User,
+    token: string
+}
+```
+
+## Middleware
+
+### rejectIfAuthenticated
+If the request contains an open session whose `userId` is not null the request is terminated and a `{ status: 403 }` response is sent.
+Must be used after `SessionInterface.middleware`.
+
+### rejectIfNotAuthenticated
+If the request has no open session or its `userId` is null the request is terminated and a `{ status: 403 }` response is sent.
+Must be used after `SessionInterface.middleware`.
 
 ## Session API
 Inspired by the [Laravel session interface](https://api.laravel.com/docs/13.x/Illuminate/Contracts/Session/Session.html).
@@ -56,187 +149,203 @@ The methods marked `(A)` are asynchronous. The methods marked `(S)` open a Promi
 
 ### Registering
 
-#### `middleware`
+#### middleware
 *static*
 Create and register the session middleware.
-##### returns
+##### → returns
 `(Request, Response, Function) => void`
 
-### Retrieving data
+### Retrieving Data
 
-#### `get`
+#### get
 Retrieves a single value with built–in null coalescing.
-##### arguments
+##### → arguments
 - `key: string`: the session data key to retrieve
 - `defaultValue: any`: the fallback value
-##### returns
+##### → returns
 `any`: the value of the `key` key in session data or `defaultValue` in case of `null` or `undefined`
 
-#### `all`
+#### all
 Retrieves all session data.
-##### returns
+##### → returns
 `{[key: string]: any}`: all session data
 
-#### `only`
+#### only
 Retrieves the values of only specified keys.
-##### arguments
+##### → arguments
 - `keys: string[]`: an array of session data keys to retrieve
-##### returns
+##### → returns
 `{[key: string]: any}`: the values of all specified keys
 
-#### `except`
+#### except
 Retrieves the values of all keys except the ones specified.
-##### arguments
+##### → arguments
 - `keys: string[]`: an array of session data keys **NOT** to retrieve
-##### returns
+##### → returns
 `{key: string]: any}`: all values in the session data except these of the specified keys
 
-#### `pull`
+#### pull
 *(S)*
 Retrieves a value and deletes it from the session data.
-##### arguments
+##### → arguments
 - `key: string`: the key to retrieve
 - `defaultValue: any`: a fallback value
-##### returns
+##### → returns
 The value of `key` or `defaultValue` if it is `undefined`
 
-### Testing existence
+### Testing Existence
 
-#### `has`
+#### has
 Tests whether the key is not `undefined`.
-##### arguments
+##### → arguments
 - `key: string`: the key to test against
-##### returns
+##### → returns
 `boolean`
 
-#### `exists`
+#### exists
 Tests whether the key **IS NOT** `undefined` or `null`.
-##### arguments
+##### → arguments
 - `key: string`: the key to test against
-##### returns
+##### → returns
 `boolean`
 
-#### `missing`
+#### missing
 Tests whether the key **IS** `undefined` or `null`.
-##### arguments
+##### → arguments
 - `key: string`: the key to test against
-##### returns
+##### → returns
 `boolean`: whether the key does **NOT** exist in the session data or is `null`
 
-### Saving data
+### Saving Data
 
-#### `put`
+#### put
 *(S)*
 Adds a key to the session data.
-##### arguments
+##### → arguments
 - `key: string`: the key to save the value at
 - `value: any`: the value to be saved
-##### returns
+##### → returns
 `SessionInterface`
 
-#### `push`
+#### push
 *(S)*
 Pushes a value into an array saved in the session data.
-##### arguments
+##### → arguments
 - `key: string`: the key of the array
 - `value: any`: the value to add to the array
-##### returns
+##### → returns
 `SessionInterface`
-##### throws
+##### → throws
 `TypeError` if the element at `key` is not an array
 
-#### `increment`
+#### increment
 *(S)*
 Increments the value of a key.
-##### arguments
+##### → arguments
 - `key: string`: the key to increment
 - `incrementBy: number`: the amount to increment; defaults to 1
-##### returns
+##### → returns
 `SessionInterface`
 
-#### `decrement`
+#### decrement
 *(S)*
 Decrements the value of a key.
-##### arguments
+##### → arguments
 - `key: string`: the key to decrement
 - `decrementBy: number`: the amount to decrement; defaults to 1
-##### returns
+##### → returns
 `SessionInterface`
 
-### Flashing data
+### Flashing Data
 
-#### `flash`
+#### flash
 *(S)*
 Saves data for the next request only.
-##### arguments
+##### → arguments
 - `key: string`: the key to save the value at
 - `value: any`: the value to save
-##### returns
+##### → returns
 `SessionInterface`
 
-#### `reflash`
+#### reflash
 *(S)*
 Marks all flash data as fresh.
-##### returns
+##### → returns
 `SessionInterface`
 
-#### `keep`
+#### keep
 *(S)*
 Marks the given keys in flash data as fresh.
-##### arguments
+##### → arguments
 - `keys: string[]`: an array of keys
-##### returns
+##### → returns
 `SessionInterface`
 
-#### `now`
+#### now
 *(S)*
 Saves data for the current request only.
-##### arguments
+##### → arguments
 - `key: string`: the key to save the value at
 - `value: any`: the value to save
-##### returns
+##### → returns
 `SessionInterface`
 
-### Deleting data
+### Deleting Data
 
-#### `forget`
+#### forget
 *(S)*
 Deletes specified keys from session data.
-##### arguments
+##### → arguments
 - `key: string|string[]` the key or array of keys to delete
-##### returns
+##### → returns
 `SessionInterface`
 
-#### `flush`
+#### flush
 *(S)*
 Deletes all session data.
-##### returns
+##### → returns
 `SessionInterface`
 
-### Token and status manipulation
+### Token and Status Manipulation
 
-#### `open`
+#### open
 *(A)*
 Creates a new session. If this method is called while there is already a session opened, that session will be `destroy`ed first.
-##### arguments
+##### → arguments
 - `req: Request`
-##### returns
+##### → returns
 `string`
 
-#### `regenerate`
+#### regenerate
 *(A)*
 Generates a new token for the session.
-##### returns
+##### → returns
 `string`
 
-#### `invalidate`
+#### invalidate
 *(A)*
 Deletes all session data and generates a new token.
-##### returns
+##### → returns
 `string`
 
-#### `destroy`
+#### destroy
 *(A)*
 Deletes all session data, disassociates the session from the user (if exists) and generates a new token.
-##### returns
+##### → return
 `string`
+
+## Validation API
+
+Not implemented as yet, but the internal error codes are the same or similar to what the validation rule format is planned to be.
+Hence, these rules/codes are documented here.
+String validation powered by `validator`.
+
+- `required`: the field must be present and non–empty
+- `range:{min},{max}`: the field must be between `min` and `max` characters. Expansion to other data types (numbers, arrays) is expected.
+- `unique`: eventually will be expanded to `unique:{table},{column=id}`. There must be no matches in the table for the given column and value.
+- `confirm`: there must be a `{field}Confirm` field in the request body whose value equals that of the given field.
+
+### Password Validation
+
+- `password.mixedCase`: the value of the field must contain at least one uppercase and one lowercase letter. Uses Unicode–aware RegExp to match non–ASCII letters.
+- `password.number`: the value of the field must contain at least one digit.
