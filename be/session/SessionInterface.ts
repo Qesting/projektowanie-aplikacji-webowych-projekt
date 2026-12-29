@@ -216,6 +216,15 @@ export default class SessionInterface {
     if (this._session) await this.destroy()
     const session = req.app.dbi.models.Session.make(req, user)
     this._session = session.session
+    await session.session.save()
     return session.token
+  }
+
+  id(): string|null {
+    return this?._session?.userId ?? null
+  }
+
+  user(): User|null {
+    return this?._session?.user ?? null
   }
 }
