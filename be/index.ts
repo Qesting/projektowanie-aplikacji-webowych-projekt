@@ -118,4 +118,53 @@ app.post('/register', rejectIfAuthenticated(), json(), async (req: Request, res:
   }).status(200)
 })
 
+// @ts-ignore
+app.post('/login', rejectIfAuthenticated(), json(), async (req: Request, res: Response) => {
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const username = validator.trim(req.body?.username ?? '')
+  const password = validator.trim(req.body?.password ?? '')
+
+  if (!username) {
+    error('username', 'required')
+  }
+  if (!password) {
+    error('password', 'required')
+  }
+
+  const user = await app.dbi.models.User.findOne({ where: {
+    username: {
+      [Op.eq]: username
+    }
+    } })
+
+  if (!user || !user.check(password)) {
+    error('username', 'exists')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const token = await req._session.open(req, user)
+
+  res.json({
+    status: 200,
+    user: user,
+    token: token
+  }).status(200)
+})
+
 app.listen(3000)

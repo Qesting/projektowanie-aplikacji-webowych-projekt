@@ -8,6 +8,7 @@
 - [API Routes](#api-routes)
     - [User Routes](#user-routes)
         - [[POST] /register](#post-register)
+        - [[POST] /login](#post-login)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -120,6 +121,28 @@ Create a new user and open a session.
 ##### → Validation
 - `username: required; range:4,255; unique:users,username`
 - `password: required; range:8,255; password.mixedCase; password.number; confirm`
+##### → Response
+```
+{
+    user: User,
+    token: string
+}
+```
+
+#### [POST] /login
+Check credentials and open a session. *NOTE: an incorrect password results in a `username: exists` error as well.*
+##### → Middleware
+`rejectIfAuthenticated`, `express.json`
+##### → Request
+```
+{
+    username: string,
+    password: string
+}
+```
+##### → Validation
+- `username: required; exists:user,username`
+- `password: required`
 ##### → Response
 ```
 {
@@ -343,6 +366,7 @@ String validation powered by `validator`.
 - `required`: the field must be present and non–empty
 - `range:{min},{max}`: the field must be between `min` and `max` characters. Expansion to other data types (numbers, arrays) is expected.
 - `unique`: eventually will be expanded to `unique:{table},{column=id}`. There must be no matches in the table for the given column and value.
+- `exists`: eventually `exists:{table},{column=id}`. There must already be an entry within the specified table that matches the column and value.
 - `confirm`: there must be a `{field}Confirm` field in the request body whose value equals that of the given field.
 
 ### Password Validation
