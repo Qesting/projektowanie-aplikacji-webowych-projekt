@@ -5,7 +5,7 @@ services:
     image: postgres:18
     container_name: dbs
     volumes:
-      - dbv:/var/lib/postgres
+      - dbv:/var/lib/postgresql/18/docker
     ports:
       - $PSQL_LOCAL_PORT:$PSQL_DOCKER_PORT
     env_file: ./.env
