@@ -157,6 +157,29 @@ Destroy an open session. Not that all session data is lost, as the session is de
 ##### → Middleware
 `rejectIfNotAuthenticated`
 
+#### [GET] /users/{id}
+Create a new user and open a session.
+##### → Parameters
+- `id: ulid`: the ID of the user to retrieve
+##### → Query
+- `page?: number = 1, > 0`
+- `pageSize?: number = 12, > 0`
+
+Query parameter validation errors result in a `{ status: 400 }` response.
+##### → Response
+```
+{
+    user: User,
+    posts: Post[]
+}
+```
+
+If the currently authenticated user is the same as the requested one or is a moderator (`isMod = true`) an additional field is added:
+
+```
+rulings: Ruling[]
+```
+
 ## Middleware
 
 ### rejectIfAuthenticated
