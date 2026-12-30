@@ -11,6 +11,8 @@ import validator from "validator"
 import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
 import {ulid, isValid} from "ulid";
 import rejectIfNotAuthenticated from "./middleware/rejectIfNotAuthenticated.ts";
+import requirePasswordAuthentication from "./middleware/requirePasswordAuthentication.ts";
+import type {User} from "./models/user.ts";
 
 const app: Express = express(db)
 app.dbi = db
@@ -242,6 +244,95 @@ app.get('/users/:id', async (req: Request, res: Response) => {
       posts: posts
     }).status(200)
   }
+})
+
+// @ts-ignore
+app.delete('/users/:id', rejectIfNotAuthenticated(), json(), requirePasswordAuthentication(), async (req: Request, res: Response) => {
+  // there is an authenticated user because rejectIfNotAuthenticated let the request pass through
+  // null is impossible
+  const authenticated = (await req._session.user()) as User
+  const id = req.params.id as string
+
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  if (!authenticated.isMod && authenticated.id !== id) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const user = await app.dbi.models.User.findOne({
+    where: {
+      id: {
+        [Op.eq]: id
+      }
+    }
+  })
+
+  if (!user) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  // TODO: cascading foreign keys
+  await app.dbi.models.Session.destroy({
+    where: {
+      userId: {
+        [Op.eq]: id
+      }
+    }
+  })
+  await app.dbi.models.Ruling.destroy({
+    where: {
+      [Op.or]: {
+        userId: { [Op.eq]: id },
+        appliedBy: { [Op.eq]: id }
+      }
+    }
+  })
+  await app.dbi.models.Report.destroy({
+    where: {
+      [Op.or]: {
+        reportedBy: { [Op.eq]: id },
+        consideredBy: { [Op.eq]: id }
+      }
+    }
+  })
+  const posts = await app.dbi.models.Post.findAll({
+    where: {
+      userId: { [Op.eq]: id }
+    },
+    attributes: [ 'id' ]
+  })
+  const postIds = posts.map(e => e.id)
+  await app.dbi.models.Comment.destroy({
+    where: {
+      [Op.or]: {
+        userId: { [Op.eq]: id },
+        postId: { [Op.in]: postIds }
+      }
+    }
+  })
+  if (postIds.length) {
+    await app.dbi.models.Post.destroy({
+      where: {
+        id: {[Op.in]: postIds}
+      }
+    })
+  }
+  await user.destroy()
+
+  res.json({
+    status: 200
+  }).status(200)
 })
 
 app.listen(3000)

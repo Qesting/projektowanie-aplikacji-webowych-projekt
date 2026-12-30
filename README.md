@@ -98,6 +98,7 @@ Frontend @ localhost:8080
 ## API Routes
 
 All successful responses (detailed in the *Response* section of each entry) have an additional `status: 200` field.
+
 Requests rejected due to validation errors yield responses of following shape:
 ```
 {
@@ -106,6 +107,10 @@ Requests rejected due to validation errors yield responses of following shape:
 }
 ```
 where `ValidationRuleKey` is the string signature of a validation rule (see [Validation API](#validation-api)).
+
+Requests with `ulid` route parameters require that parameter to identify a row in the database.
+Passing a non–ULID value will result in a `{ status: 400 }` response. 
+Passing an ULID matching no row will result in a ` {status: 404 }` response.
 
 ### User Routes
 
@@ -181,6 +186,15 @@ If the currently authenticated user is the same as the requested one or is a mod
 ```
 rulings: Ruling[]
 ```
+
+#### [DELETE] /users/{id}
+Delete a user and all associated models.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`, `requirePasswordAuthentication`
+##### → Parameters
+- `id: ulid`: the id of user to delete.
+
+If the authenticated user is not a moderator or the user to delete the request will be rejected with a `{ status: 403 }` response.
 
 ## Middleware
 
