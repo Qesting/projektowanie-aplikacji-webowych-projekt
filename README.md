@@ -14,6 +14,7 @@
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
+    - [requirePasswordAuthentication](#requirepasswordauthentication)
 - [Session API](#session-api)
     - [Registering](#registering)
         - [middleware](#middleware-1)
@@ -191,6 +192,16 @@ Must be used after `SessionInterface.middleware`.
 If the request has no open session or its `userId` is null the request is terminated and a `{ status: 401 }` response is sent.
 Sends a 'WWW-Authenticate: Bearer' header.
 Must be used after `SessionInterface.middleware`.
+
+### requirePasswordAuthentication
+The request body must contain a `password` field whose value corresponds to the password of the authenticated user.
+If the password is missing or invalid a `{ status: 401 }` response is sent. 
+Does not set a `WWW-Authenticate` header.
+The same response is set if there is no authenticated user but with a `WWW-Authenticate: Bearer` header.
+
+Functionally incorporates similar checks to [rejectIfNotAuthenticated](#rejectifnotauthenticated) but must be used after `SessionInterface.middleware` and `express.json`.
+Therefore, **rejectIfNotAuthenticated** may still be used in the stack to terminate misformed requests before `express.json` is called.
+In case of a correct request the performance overhead will be minimal as **rejectIfNotAuthenticated** does not load the user from the database and depends on a single check.
 
 ## Session API
 Inspired by the [Laravel session interface](https://api.laravel.com/docs/13.x/Illuminate/Contracts/Session/Session.html).
