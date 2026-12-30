@@ -58,8 +58,8 @@ export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
     }
   }, {
     sequelize,
-    modelName: 'Con',
-    tableName: 'cons',
+    modelName: 'Ruling',
+    tableName: 'rulings',
     underscored: true
   });
   return Ruling;
