@@ -10,6 +10,7 @@
         - [[POST] /register](#post-register)
         - [[POST] /login](#post-login)
         - [[GET] /logout](#get-logout)
+        - [[GET] /users/{id}](#get-usersid)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -187,7 +188,8 @@ If the request contains an open session whose `userId` is not null the request i
 Must be used after `SessionInterface.middleware`.
 
 ### rejectIfNotAuthenticated
-If the request has no open session or its `userId` is null the request is terminated and a `{ status: 403 }` response is sent.
+If the request has no open session or its `userId` is null the request is terminated and a `{ status: 401 }` response is sent.
+Sends a 'WWW-Authenticate: Bearer' header.
 Must be used after `SessionInterface.middleware`.
 
 ## Session API

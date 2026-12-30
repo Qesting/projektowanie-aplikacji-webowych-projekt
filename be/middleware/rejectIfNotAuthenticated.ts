@@ -7,8 +7,8 @@ export default function rejectIfNotAuthenticated() {
       next()
     } else {
       res.json({
-        status: 403
-      }).status(403)
+        status: 401
+      }).status(401).header('WWW-Authenticate', 'Bearer')
     }
   }
 }
