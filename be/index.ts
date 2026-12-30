@@ -1,4 +1,4 @@
-import { type Response } from "express"
+import {json, type Response} from "express"
 import express, { type Express } from "./session/Express.ts";
 import cors from "cors"
 import morgan from "morgan"
@@ -7,6 +7,12 @@ import type Request from "./session/Request.ts"
 import db, {reportIncludeReportable} from "./models/_index.ts"
 import {Op} from "sequelize";
 import SessionInterface from "./session/SessionInterface.ts";
+import validator from "validator"
+import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
+import {ulid, isValid} from "ulid";
+import rejectIfNotAuthenticated from "./middleware/rejectIfNotAuthenticated.ts";
+import requirePasswordAuthentication from "./middleware/requirePasswordAuthentication.ts";
+import type {User} from "./models/user.ts";
 
 const app: Express = express(db)
 app.dbi = db
@@ -41,6 +47,292 @@ app.get("/login", async (req: Request, res: Response) => {
     res.status(500)
     res.json({error: 'An error occurred', status: 500})
   }
+})
+
+// @ts-ignore
+app.post('/register', rejectIfAuthenticated(), json(), async (req: Request, res: Response) => {
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const username = validator.trim(req.body?.username ?? '')
+  const password = validator.trim(req.body?.password ?? '')
+  const passwordConfirm = validator.trim(req.body?.passwordConfirm ?? '')
+
+  if (!username) {
+    error('username', 'required')
+  }
+  if (!validator.isLength(username, { min: 4, max: 255 })) {
+    error('username', 'range:4,255')
+  }
+  const isUnique = (await app.dbi.models.User.count({
+    where: {
+      username: {
+        [Op.eq]: username
+      }
+    }
+  })) === 0
+  if (!isUnique) {
+    error('username', 'unique')
+  }
+
+  if (!password) {
+    error('password', 'required')
+  }
+  if (!validator.isLength(password, { min: 8, max: 255 })) {
+    error('password', 'range:8,255')
+  }
+  if (!/\p{Lu}/v.test(password) || !/\p{Ll}/v.test(password)) {
+    error('password', 'password.mixedCase')
+  }
+  if (!/\p{Nd}/v.test(password)) {
+    error('password', 'password.number')
+  }
+  if (!passwordConfirm || !validator.equals(passwordConfirm, password)) {
+    error('password', 'confirm')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const user = await app.dbi.models.User.create({
+    id: ulid(),
+    username: username,
+    password: password,
+    isMod: false,
+  })
+
+  const token = await req._session.open(req, user)
+
+  res.json({
+    status: 200,
+    user: user,
+    token: token
+  }).status(200)
+})
+
+// @ts-ignore
+app.post('/login', rejectIfAuthenticated(), json(), async (req: Request, res: Response) => {
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const username = validator.trim(req.body?.username ?? '')
+  const password = validator.trim(req.body?.password ?? '')
+
+  if (!username) {
+    error('username', 'required')
+  }
+  if (!password) {
+    error('password', 'required')
+  }
+
+  const user = await app.dbi.models.User.findOne({ where: {
+    username: {
+      [Op.eq]: username
+    }
+    } })
+
+  if (!user || !user.check(password)) {
+    error('username', 'exists')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const token = await req._session.open(req, user)
+
+  res.json({
+    status: 200,
+    user: user,
+    token: token
+  }).status(200)
+})
+
+// @ts-ignore
+app.get('/logout', rejectIfNotAuthenticated(), async (req: Request, res: Response) => {
+  try {
+    await req._session.destroy()
+    res.json({
+      status: 200
+    }).status(200)
+  } catch (e) {
+    res.json({
+      status: 400
+    }).status(400)
+  }
+})
+
+// @ts-ignore
+app.get('/users/:id', async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const page = req.query?.page
+    ? parseInt(req.query.page as string)
+    : 1
+  const pageSize = req.query?.pageSize
+    ? parseInt(req.query.pageSize as string)
+    : 12
+
+  if (page < 1 || pageSize < 1) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  // the fetching of user and their posts has to be done in two steps
+  // because Sequelize does not have proper subquery support and tells you to use literals
+  // which you don't do with something that has to be parametrised
+  const user = await app.dbi.models.User.findOne({
+    where: {
+      id: {
+        [Op.eq]: id
+      }
+    }
+  })
+
+  if (!user) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  const posts = user.posts ?? []
+  user.posts = []
+
+  if (user.isMod || req._session.id() === user.id) {
+    const rulings = await user.getRulingsApplied()
+    res.json({
+      status: 200,
+      user: user,
+      posts: posts,
+      rulings: rulings
+    })
+  } else {
+    res.json({
+      status: 200,
+      user: user,
+      posts: posts
+    }).status(200)
+  }
+})
+
+// @ts-ignore
+app.delete('/users/:id', rejectIfNotAuthenticated(), json(), requirePasswordAuthentication(), async (req: Request, res: Response) => {
+  // there is an authenticated user because rejectIfNotAuthenticated let the request pass through
+  // null is impossible
+  const authenticated = (await req._session.user()) as User
+  const id = req.params.id as string
+
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  if (!authenticated.isMod && authenticated.id !== id) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const user = await app.dbi.models.User.findOne({
+    where: {
+      id: {
+        [Op.eq]: id
+      }
+    }
+  })
+
+  if (!user) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  // TODO: cascading foreign keys
+  await app.dbi.models.Session.destroy({
+    where: {
+      userId: {
+        [Op.eq]: id
+      }
+    }
+  })
+  await app.dbi.models.Ruling.destroy({
+    where: {
+      [Op.or]: {
+        userId: { [Op.eq]: id },
+        appliedBy: { [Op.eq]: id }
+      }
+    }
+  })
+  await app.dbi.models.Report.destroy({
+    where: {
+      [Op.or]: {
+        reportedBy: { [Op.eq]: id },
+        consideredBy: { [Op.eq]: id }
+      }
+    }
+  })
+  const posts = await app.dbi.models.Post.findAll({
+    where: {
+      userId: { [Op.eq]: id }
+    },
+    attributes: [ 'id' ]
+  })
+  const postIds = posts.map(e => e.id)
+  await app.dbi.models.Comment.destroy({
+    where: {
+      [Op.or]: {
+        userId: { [Op.eq]: id },
+        postId: { [Op.in]: postIds }
+      }
+    }
+  })
+  if (postIds.length) {
+    await app.dbi.models.Post.destroy({
+      where: {
+        id: {[Op.in]: postIds}
+      }
+    })
+  }
+  await user.destroy()
+
+  res.json({
+    status: 200
+  }).status(200)
 })
 
 app.listen(3000)
