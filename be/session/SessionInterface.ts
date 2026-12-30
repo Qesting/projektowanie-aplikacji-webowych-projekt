@@ -205,12 +205,11 @@ export default class SessionInterface {
     return await this.regenerate()
   }
 
-  async destroy(): Promise<string> {
+  async destroy() {
     if (!this._session) throw new Error('There is no open session')
     this._data = {}
     this._flash = []
-    this._session.userId = undefined
-    return await this.regenerate()
+    await this._session.destroy()
   }
   async open(req: Request, user: User|null): Promise<string> {
     if (this._session) await this.destroy()
@@ -224,7 +223,10 @@ export default class SessionInterface {
     return this?._session?.userId ?? null
   }
 
-  user(): User|null {
-    return this?._session?.user ?? null
+  async user(): Promise<User|null> {
+    if (!this._session) return null
+    return this._session.userId
+      ? await this._session.getUser()
+      : null
   }
 }
