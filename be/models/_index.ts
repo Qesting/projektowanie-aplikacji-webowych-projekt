@@ -53,6 +53,7 @@ const db: DatabaseInterface = {
 
 db.models.User.associate()
 db.models.Post.associate()
+db.models.Comment.associate()
 db.models.Report.associate()
 db.models.Ruling.associate()
 db.models.Session.associate()

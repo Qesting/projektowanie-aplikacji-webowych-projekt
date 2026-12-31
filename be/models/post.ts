@@ -10,6 +10,7 @@ import {
 import type {EDataTypes} from "./types/EDataTypes.ts";
 import {User} from "./user.ts";
 import {Comment} from "./comment.ts";
+import {Report} from "./report.ts";
 
 export class Post extends Model<
   InferAttributes<Post, { omit: 'user'|'comments' }>,
@@ -37,6 +38,15 @@ export class Post extends Model<
   static associate() {
     Post.belongsTo(User, { targetKey: 'id', foreignKey: 'userId', as: 'user' })
     Post.hasMany(Comment, { sourceKey: 'id', foreignKey: 'postId', as: 'comments' })
+    Post.hasMany(Report, {
+      sourceKey: 'id',
+      foreignKey: 'reportableId',
+      as: 'reports',
+      foreignKeyConstraint: false,
+      scope: {
+        reportableType: 'Post'
+      }
+    })
   }
 }
 
