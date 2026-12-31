@@ -20,6 +20,7 @@
     - [Comment Routes](#comment-routes)
         - [[POST] /posts/{id}/comments](#post-postsidcomments)
         - [[PATCH] /posts/{pid}/comments/{cid}](#patch-postspidcommentscid)
+        - [[DELETE] /posts/{pid}/comments/{cid}](#delete-postspidcommentscid)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -337,6 +338,14 @@ Update a comment.
     comment: Comment
 }
 ```
+
+#### [DELETE] /posts/{pid}/comments/{cid}
+Delete a comment.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Parameters
+- `pid: ulid`: the ID of the post the comment belongs to.
+- `cid: ulid`: the ID of the comment.
 
 ## Middleware
 

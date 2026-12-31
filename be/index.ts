@@ -452,11 +452,16 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
     }
   })
 
-  post.comments = await app.dbi.models.Comment.findAll({
+  const postObj = post.get()
+
+  // @ts-ignore
+  postObj.comments = await app.dbi.models.Comment.findAll({
     where: {
       postId: {[Op.eq]: id}
     },
-    order: [Sequelize.col('Comment.id'), 'DESC'],
+    order: [
+      [Sequelize.col('Comment.id'), 'DESC']
+    ],
     limit: pageSize,
     offset: (page - 1) * pageSize,
     include: [
@@ -472,7 +477,7 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
 
   res.json({
     status: 200,
-    post: post,
+    post: postObj,
     pages: Math.ceil(commentCount / pageSize)
   }).status(200)
 })
@@ -836,6 +841,52 @@ app.patch('/posts/:pid/comments/:cid', rejectIfNotAuthenticated(), json(), async
   res.json({
     status: 200,
     comment: comment
+  }).status(200)
+})
+
+// @ts-ignore
+app.delete('/posts/:pid/comments/:cid', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const postId = req.params.pid as string
+  const commentId = req.params.cid as string
+  if (!isValid(postId) || !isValid(commentId)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const comment = await app.dbi.models.Comment.findOne({
+    where: {
+      [Op.and]: {
+        id: { [Op.eq]: commentId },
+        postId: { [Op.eq]: postId }
+      }
+    },
+    attributes: [
+      'id', 'postId', 'userId'
+    ]
+  })
+
+  if (!comment) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  await app.dbi.models.Report.destroy({
+    where: {
+      [Op.and]: {
+        reportableId: { [Op.eq]: commentId },
+        reportableType: { [Op.eq]: 'Comment' }
+      }
+    }
+  })
+
+  await comment.destroy()
+
+  res.json({
+    status: 200
   }).status(200)
 })
 
