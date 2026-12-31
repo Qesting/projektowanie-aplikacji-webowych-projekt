@@ -5,7 +5,7 @@ import morgan from "morgan"
 import type Request from "./session/Request.ts"
 
 import db, {reportIncludeReportable} from "./models/_index.ts"
-import {Op} from "sequelize";
+import {Op, Sequelize} from "sequelize";
 import SessionInterface from "./session/SessionInterface.ts";
 import validator from "validator"
 import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
@@ -226,8 +226,21 @@ app.get('/users/:id', async (req: Request, res: Response) => {
     return
   }
 
-  const posts = user.posts ?? []
-  user.posts = []
+  const posts = await app.dbi.models.Post.findAll({
+    where: {
+      userId: { [Op.eq]: id }
+    },
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    order: [
+      [ Sequelize.col('posts.createdAt'), 'DESC' ]
+    ]
+  })
+  const postCount = await app.dbi.models.Post.count({
+    where: {
+      userId: { [Op.eq]: id }
+    }
+  })
 
   if (user.isMod || req._session.id() === user.id) {
     const rulings = await user.getRulingsApplied()
@@ -241,7 +254,8 @@ app.get('/users/:id', async (req: Request, res: Response) => {
     res.json({
       status: 200,
       user: user,
-      posts: posts
+      posts: posts,
+      pages: Math.ceil(postCount / pageSize)
     }).status(200)
   }
 })
@@ -334,5 +348,321 @@ app.delete('/users/:id', rejectIfNotAuthenticated(), json(), requirePasswordAuth
     status: 200
   }).status(200)
 })
+
+// @ts-ignore
+app.get('/posts', async (req: Request, res: Response) => {
+  const page = req.query?.page
+    ? parseInt(req.query.page as string)
+    : 1
+  const pageSize = req.query?.pageSize
+    ? parseInt(req.query.pageSize as string)
+    : 12
+  const searchQuery = req.query?.search === undefined
+    ? ''
+    : req.query.search as string
+
+  if (page < 1 || pageSize < 1) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const postCount = await app.dbi.models.Post.count({
+    where: {
+      title: { [Op.iLike]: `%${searchQuery}%` }
+    }
+  })
+
+  const posts = await app.dbi.models.Post.findAll({
+    attributes: [
+      'id', 'userId', 'title', 'createdAt', 'updatedAt'
+    ],
+    where: {
+      title: { [Op.iLike]: `%${searchQuery}%` }
+    },
+    limit: pageSize,
+    offset: pageSize * (page - 1),
+    include: {
+      model: app.dbi.models.User,
+      as: 'user',
+      attributes: [ 'id', 'username' ]
+    },
+    order: [
+      [ Sequelize.col('Post.id'), 'DESC' ]
+    ]
+  })
+
+  res.json({
+    status: 200,
+    posts: posts,
+    pages: Math.ceil(postCount / pageSize)
+  })
+})
+
+// @ts-ignore
+app.get('/posts/:id', async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const post = await app.dbi.models.Post.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    },
+    include: [
+      {
+        model: app.dbi.models.User,
+        as: 'user',
+        attributes: [
+          'id', 'username'
+        ]
+      },
+      {
+        model: app.dbi.models.Comment,
+        as: 'comments',
+        include: [
+          {
+            model: app.dbi.models.User,
+            as: 'user',
+            attributes: [
+              'id', 'username'
+            ]
+          }
+        ]
+      }
+    ]
+  })
+
+  if (!post) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  res.json({
+    status: 200,
+    post: post,
+  }).status(200)
+})
+
+// @ts-ignore
+app.post('/posts', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const title = validator.trim(req.body?.title ?? '')
+  const content = validator.trim(req.body?.content ?? '')
+
+  if (!title) {
+    error('title', 'required')
+  }
+  if (!validator.isLength(title, { min: 4, max: 255 })) {
+    error('title', 'range:4,255')
+  }
+
+  if (!content) {
+    error('content', 'required')
+  }
+  if (!validator.isLength(content, { max: 65536 })) {
+    error('content', 'max:65536')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const userId = req._session.id() as string // authentication checked
+  const post = await app.dbi.models.Post.create({
+    id: ulid(),
+    userId: userId,
+    title: title,
+    content: content
+  })
+
+  res.json({
+    status: 200,
+    post: post
+  }).status(200)
+})
+
+// @ts-ignore
+app.patch('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const post = await app.dbi.models.Post.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    },
+    include: {
+      model: app.dbi.models.Comment,
+      as: 'comments',
+      include: [
+        {
+          model: app.dbi.models.User,
+          as: 'user',
+          attributes: [
+            'id', 'username'
+          ]
+        }
+      ]
+    }
+  })
+
+  if (!post) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  if (post.userId !== req._session.id()) {
+    res.json({
+      status: 403
+    }).status(403)
+  }
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const title = validator.trim(req.body?.title ?? '')
+  const content = validator.trim(req.body?.content ?? '')
+
+  if (!title) {
+    error('title', 'required')
+  }
+  if (!validator.isLength(title, { min: 4, max: 255 })) {
+    error('title', 'range:4,255')
+  }
+
+  if (!content) {
+    error('content', 'required')
+  }
+  if (!validator.isLength(content, { max: 65536 })) {
+    error('content', 'max:65536')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  await post.update({
+    title: title,
+    content: content
+  })
+
+  res.json({
+    status: 200,
+    post: post
+  }).status(200)
+})
+
+// @ts-ignore
+app.delete('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const post = await app.dbi.models.Post.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    }
+  })
+
+  if (!post) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  const authenticated = await req._session.user() as User
+
+  if (!authenticated.isMod && authenticated.id !== post.userId) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const comments = await app.dbi.models.Comment.findAll({
+    where: {
+      postId: { [Op.eq]: id }
+    },
+    attributes: [
+      'id'
+    ]
+  })
+  const commentIds = comments.map(e => e.id)
+
+  await app.dbi.models.Report.destroy({
+    where: {
+      [Op.or]: [
+        {
+          [Op.and]: {
+            reportableId: { [Op.eq]: id },
+            reportableType: { [Op.eq]: 'Post' }
+          }
+        },
+        {
+          [Op.and]: {
+            reportableId: { [Op.in]: commentIds },
+            reportableType: { [Op.eq]: 'Comment' }
+          }
+        }
+      ]
+    }
+  })
+
+  await app.dbi.models.Comment.destroy({
+    where: {
+      id: { [Op.in]: commentIds }
+    }
+  })
+
+  await post.destroy()
+
+  res.json({
+    status: 200
+  }).status(200)
+})
+
+// @ts-ignore
+
 
 app.listen(3000)

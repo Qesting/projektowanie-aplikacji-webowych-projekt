@@ -11,6 +11,9 @@
         - [[POST] /login](#post-login)
         - [[GET] /logout](#get-logout)
         - [[GET] /users/{id}](#get-usersid)
+    - [Post Routes](#post-routes)
+        - [[GET] /posts](#get-posts)
+        - [[GET] /posts/{id}](#get-postsid)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -164,6 +167,8 @@ Destroy an open session. Not that all session data is lost, as the session is de
 ##### → Middleware
 `rejectIfNotAuthenticated`
 
+### Post Routes
+
 #### [GET] /users/{id}
 Create a new user and open a session.
 ##### → Parameters
@@ -177,7 +182,8 @@ Query parameter validation errors result in a `{ status: 400 }` response.
 ```
 {
     user: User,
-    posts: Post[]
+    posts: Post[],
+    pages: number
 }
 ```
 
@@ -195,6 +201,85 @@ Delete a user and all associated models.
 - `id: ulid`: the id of user to delete.
 
 If the authenticated user is not a moderator or the user to delete the request will be rejected with a `{ status: 403 }` response.
+
+#### [GET] /posts
+Retrieve a list of posts
+##### → Query
+- `page?: number = 1, > 0`
+- `pageSize?: number = 12, > 0`
+
+Query parameter validation errors result in a `{ status: 400 }` response.
+##### → Response
+```
+{
+    posts: Posts[] with comments with user,
+    pages: number
+}
+```
+
+#### [GET] /posts/{id}
+Retrieve a specified post.
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+##### → Response
+```
+{
+    post: Post with user, comments
+}
+```
+
+#### [POST] /posts
+Create a new post.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Request
+```
+{
+    title: string,
+    content: string
+}
+```
+##### → Validation
+- `title: required; range:4,255`
+- `content: required; max:65536`
+##### → Response
+```
+{
+    post: Post
+}
+```
+
+#### [PATCH] /posts/{id}
+Update a post.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+##### → Request
+```
+{
+    title: string,
+    content: string
+}
+```
+##### → Validation
+- `title: required; range:4,255`
+- `content: required; max:65536`
+##### → Response
+```
+{
+    post: Post with comments
+}
+```
+If the authenticated user does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
+
+#### [DELETE] /posts/{id}
+Delete a post.
+##### → Middleware
+`rejectIfNotAuthenticated`
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+If the authenticated user is not a moderator and does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
 
 ## Middleware
 
@@ -424,6 +509,7 @@ String validation powered by `validator`.
 - `unique`: eventually will be expanded to `unique:{table},{column=id}`. There must be no matches in the table for the given column and value.
 - `exists`: eventually `exists:{table},{column=id}`. There must already be an entry within the specified table that matches the column and value.
 - `confirm`: there must be a `{field}Confirm` field in the request body whose value equals that of the given field.
+- `max:{length}`: the field must be no longer than `length` characters. Expansion planned as with `range`.
 
 ### Password Validation
 
