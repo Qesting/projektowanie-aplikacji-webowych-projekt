@@ -13,6 +13,7 @@
         - [[GET] /users/{id}](#get-usersid)
     - [Post Routes](#post-routes)
         - [[GET] /posts](#get-posts)
+        - [[GET] /posts/{id}](#get-postsid)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -220,6 +221,17 @@ Query parameter validation errors result in a `{ status: 400 }` response.
         updatedAt: Date
     }[],
     pages: number
+}
+```
+
+#### [GET] /posts/{id}
+Retrieve a specified post.
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+##### → Response
+```
+{
+    post: Post with User
 }
 ```
 

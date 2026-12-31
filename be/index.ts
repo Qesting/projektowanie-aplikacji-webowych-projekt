@@ -400,4 +400,40 @@ app.get('/posts', async (req: Request, res: Response) => {
   })
 })
 
+// @ts-ignore
+app.get('/posts/:id', async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const post = await app.dbi.models.Post.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    },
+    include: {
+      model: app.dbi.models.User,
+      as: 'user',
+      attributes: [
+        'id', 'username', 'createdAt', 'updatedAt'
+      ]
+    }
+  })
+
+  if (!post) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  res.json({
+    status: 200,
+    post: post,
+  }).status(200)
+})
+
 app.listen(3000)
