@@ -1,15 +1,15 @@
 import {json, type Response} from "express"
-import express, { type Express } from "./session/Express.ts";
+import express, {type Express} from "./session/Express.ts";
 import cors from "cors"
 import morgan from "morgan"
 import type Request from "./session/Request.ts"
 
-import db, {reportIncludeReportable} from "./models/_index.ts"
+import db from "./models/_index.ts"
 import {Op, Sequelize} from "sequelize";
 import SessionInterface from "./session/SessionInterface.ts";
 import validator from "validator"
 import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
-import {ulid, isValid} from "ulid";
+import {isValid, ulid} from "ulid";
 import rejectIfNotAuthenticated from "./middleware/rejectIfNotAuthenticated.ts";
 import requirePasswordAuthentication from "./middleware/requirePasswordAuthentication.ts";
 import type {User} from "./models/user.ts";
@@ -233,7 +233,7 @@ app.get('/users/:id', async (req: Request, res: Response) => {
     limit: pageSize,
     offset: (page - 1) * pageSize,
     order: [
-      [ Sequelize.col('posts.createdAt'), 'DESC' ]
+      [ Sequelize.col('Post.id'), 'DESC' ]
     ]
   })
   const postCount = await app.dbi.models.Post.count({
@@ -410,6 +410,20 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
     return
   }
 
+  const page = req.query?.page
+    ? parseInt(req.query.page as string)
+    : 1
+  const pageSize = req.query?.pageSize
+    ? parseInt(req.query.pageSize as string)
+    : 12
+
+  if (page < 1 || pageSize < 1) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
   const post = await app.dbi.models.Post.findOne({
     where: {
       id: { [Op.eq]: id }
@@ -420,19 +434,6 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
         as: 'user',
         attributes: [
           'id', 'username'
-        ]
-      },
-      {
-        model: app.dbi.models.Comment,
-        as: 'comments',
-        include: [
-          {
-            model: app.dbi.models.User,
-            as: 'user',
-            attributes: [
-              'id', 'username'
-            ]
-          }
         ]
       }
     ]
@@ -445,9 +446,34 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
     return
   }
 
+  const commentCount = await app.dbi.models.Comment.count({
+    where: {
+      postId: { [Op.eq]: id }
+    }
+  })
+
+  post.comments = await app.dbi.models.Comment.findAll({
+    where: {
+      postId: {[Op.eq]: id}
+    },
+    order: [Sequelize.col('Comment.id'), 'DESC'],
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    include: [
+      {
+        model: app.dbi.models.User,
+        as: 'user',
+        attributes: [
+          'id', 'username'
+        ]
+      }
+    ]
+  })
+
   res.json({
     status: 200,
     post: post,
+    pages: Math.ceil(commentCount / pageSize)
   }).status(200)
 })
 
@@ -663,6 +689,81 @@ app.delete('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request
 })
 
 // @ts-ignore
+app.post('/posts/:id/comments', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
 
+  const postExists = (await app.dbi.models.Post.count({
+    where: {
+      id: { [Op.eq]: id }
+    }
+  })) === 1
+
+  if (!postExists) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const content = validator.trim(req.body?.content ?? '')
+  const parentId = validator.trim(req.body?.parentId ?? '')
+
+  if (!content) {
+    error('content', 'required')
+  }
+  if (!validator.isLength(content, { max: 4096 })) {
+    error('content', 'max:4096')
+  }
+
+  if (parentId) {
+    if (!isValid(parentId)) {
+      error('parentId', 'ulid')
+      return
+    }
+    const parentExists = (await app.dbi.models.Comment.count({
+      where: {
+        id: { [Op.eq]: parentId }
+      }
+    })) === 1
+    if (!parentExists) {
+      error('parentId', 'exists')
+    }
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const comment = await app.dbi.models.Comment.create({
+    id: ulid(),
+    postId: id,
+    userId: req._session.id() as string,
+    parentId: parentId ? parentId: undefined,
+    content: content
+  })
+
+  res.json({
+    status: 200
+  }).status(200)
+})
 
 app.listen(3000)

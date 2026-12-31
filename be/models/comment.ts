@@ -7,7 +7,7 @@ import {
   type InferAttributes,
   type InferCreationAttributes,
   type ForeignKey,
-  type Association
+  type Association, type CreationOptional
 } from 'sequelize';
 import {User} from "./user.ts";
 import {Post} from "./post.ts";
@@ -17,7 +17,7 @@ export class Comment extends Model<InferAttributes<Comment>, InferCreationAttrib
   declare id: string
   declare userId: string
   declare postId: string
-  declare parentId: ForeignKey<Comment>
+  declare parentId: CreationOptional<string>
   declare content: string
 
   // parent is not retrieved from database — only a link to the parent will appear

@@ -17,6 +17,8 @@
         - [[POST] /posts](#post-posts)
         - [[PATCH] /posts/{id}](#patch-postsid)
         - [[DELETE] /posts/{id}](#delete-postsid)
+    - [Comment Routes](#comment-routes)
+        - [[POST] /posts/:id/comments](#post-postsidcomments)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -221,13 +223,17 @@ Query parameter validation errors result in a `{ status: 400 }` response.
 ```
 
 #### [GET] /posts/{id}
-Retrieve a specified post.
+Retrieve a specified post along with comments.
 ##### → Parameters
 - `id: ulid`: the ID of the post to retrieve
+##### → Query
+- `page?: number = 1, > 0`
+- `pageSize?: number = 12, > 0`
 ##### → Response
 ```
 {
-    post: Post with user, comments
+    post: Post with user, comments,
+    pages: number
 }
 ```
 
@@ -275,6 +281,25 @@ Update a post.
 }
 ```
 If the authenticated user does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
+
+### Comment Routes
+
+#### [POST] /posts/{id}/comments
+Create a comment for a post.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+##### → Request
+```
+{
+    content: string,
+    parentId?: null
+}
+```
+##### → Validation
+- `content: required; max:4096`
+- `parentId: bail; if_present:exists:comments,id`
 
 #### [DELETE] /posts/{id}
 Delete a post.
@@ -513,6 +538,8 @@ String validation powered by `validator`.
 - `exists`: eventually `exists:{table},{column=id}`. There must already be an entry within the specified table that matches the column and value.
 - `confirm`: there must be a `{field}Confirm` field in the request body whose value equals that of the given field.
 - `max:{length}`: the field must be no longer than `length` characters. Expansion planned as with `range`.
+- `if_present:{rule}`: resolve the given `rule` only if the field is present in the request.
+- `bail`: does not validate by itself and as such is not returned as an error code. The validation of the field will end on the first error instead of resolving all rules.
 
 ### Password Validation
 
