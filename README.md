@@ -256,6 +256,30 @@ Create a new post.
 }
 ```
 
+#### [PATCH] /posts/{id}
+Update a post.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+##### → Request
+```
+{
+    title: string,
+    content: string
+}
+```
+##### → Validation
+- `title: required; range:4,255`
+- `content: required; max:65536`
+##### → Response
+```
+{
+    post: Post
+}
+```
+If the authenticated user does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
+
 ## Middleware
 
 ### rejectIfAuthenticated

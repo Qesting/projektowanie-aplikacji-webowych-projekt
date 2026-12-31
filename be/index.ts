@@ -486,4 +486,78 @@ app.post('/posts', rejectIfNotAuthenticated(), json(), async (req: Request, res:
   }).status(200)
 })
 
+// @ts-ignore
+app.patch('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const post = await app.dbi.models.Post.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    }
+  })
+
+  if (!post) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  if (post.userId !== req._session.id()) {
+    res.json({
+      status: 403
+    }).status(403)
+  }
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const title = validator.trim(req.body?.title ?? '')
+  const content = validator.trim(req.body?.content ?? '')
+
+  if (!title) {
+    error('title', 'required')
+  }
+  if (!validator.isLength(title, { min: 4, max: 255 })) {
+    error('title', 'range:4,255')
+  }
+
+  if (!content) {
+    error('content', 'required')
+  }
+  if (!validator.isLength(content, { max: 65536 })) {
+    error('content', 'max:65536')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  await post.update({
+    title: title,
+    content: content
+  })
+
+  res.json({
+    status: 200,
+    post: post
+  }).status(200)
+})
+
 app.listen(3000)
