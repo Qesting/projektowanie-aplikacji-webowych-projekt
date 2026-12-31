@@ -211,7 +211,14 @@ Query parameter validation errors result in a `{ status: 400 }` response.
 ##### → Response
 ```
 {
-    posts: Post[] with user: User,
+    posts: {
+        id: ulid,
+        title: string,
+        userId: ulid,
+        user: User,
+        createdAt: Date,
+        updatedAt: Date
+    }[],
     pages: number
 }
 ```

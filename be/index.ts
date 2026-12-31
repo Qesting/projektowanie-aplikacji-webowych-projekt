@@ -375,14 +375,21 @@ app.get('/posts', async (req: Request, res: Response) => {
   })
 
   const posts = await app.dbi.models.Post.findAll({
+    attributes: [
+      'id', 'userId', 'title', 'createdAt', 'updatedAt'
+    ],
     where: {
       title: { [Op.iLike]: `%${searchQuery}%` }
     },
     limit: pageSize,
     offset: pageSize * (page - 1),
-    include: { model: app.dbi.models.User, as: 'user' },
+    include: {
+      model: app.dbi.models.User,
+      as: 'user',
+      attributes: [ 'id', 'username', 'createdAt', 'updatedAt' ] // Sequelize does not call User.toJson() here
+    },
     order: [
-      [ Sequelize.col('Post.created_at'), 'DESC' ]
+      [ Sequelize.col('Post.id'), 'DESC' ]
     ]
   })
 
