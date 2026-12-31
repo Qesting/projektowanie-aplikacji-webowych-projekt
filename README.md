@@ -212,14 +212,7 @@ Query parameter validation errors result in a `{ status: 400 }` response.
 ##### → Response
 ```
 {
-    posts: {
-        id: ulid,
-        title: string,
-        userId: ulid,
-        user: User,
-        createdAt: Date,
-        updatedAt: Date
-    }[],
+    posts: Posts[] with comments with user,
     pages: number
 }
 ```
@@ -231,7 +224,7 @@ Retrieve a specified post.
 ##### → Response
 ```
 {
-    post: Post with User
+    post: Post with user, comments
 }
 ```
 
@@ -275,7 +268,7 @@ Update a post.
 ##### → Response
 ```
 {
-    post: Post
+    post: Post with comments
 }
 ```
 If the authenticated user does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.

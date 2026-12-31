@@ -386,7 +386,7 @@ app.get('/posts', async (req: Request, res: Response) => {
     include: {
       model: app.dbi.models.User,
       as: 'user',
-      attributes: [ 'id', 'username', 'createdAt', 'updatedAt' ] // Sequelize does not call User.toJson() here
+      attributes: [ 'id', 'username' ]
     },
     order: [
       [ Sequelize.col('Post.id'), 'DESC' ]
@@ -414,13 +414,28 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
     where: {
       id: { [Op.eq]: id }
     },
-    include: {
-      model: app.dbi.models.User,
-      as: 'user',
-      attributes: [
-        'id', 'username', 'createdAt', 'updatedAt'
-      ]
-    }
+    include: [
+      {
+        model: app.dbi.models.User,
+        as: 'user',
+        attributes: [
+          'id', 'username'
+        ]
+      },
+      {
+        model: app.dbi.models.Comment,
+        as: 'comments',
+        include: [
+          {
+            model: app.dbi.models.User,
+            as: 'user',
+            attributes: [
+              'id', 'username'
+            ]
+          }
+        ]
+      }
+    ]
   })
 
   if (!post) {
@@ -499,6 +514,19 @@ app.patch('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request,
   const post = await app.dbi.models.Post.findOne({
     where: {
       id: { [Op.eq]: id }
+    },
+    include: {
+      model: app.dbi.models.Comment,
+      as: 'comments',
+      include: [
+        {
+          model: app.dbi.models.User,
+          as: 'user',
+          attributes: [
+            'id', 'username'
+          ]
+        }
+      ]
     }
   })
 
@@ -633,5 +661,8 @@ app.delete('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request
     status: 200
   }).status(200)
 })
+
+// @ts-ignore
+
 
 app.listen(3000)
