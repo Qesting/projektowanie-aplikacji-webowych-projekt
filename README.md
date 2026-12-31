@@ -11,6 +11,8 @@
         - [[POST] /login](#post-login)
         - [[GET] /logout](#get-logout)
         - [[GET] /users/{id}](#get-usersid)
+    - [Post Routes](#post-routes)
+        - [[GET] /posts](#get-posts)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -164,6 +166,8 @@ Destroy an open session. Not that all session data is lost, as the session is de
 ##### → Middleware
 `rejectIfNotAuthenticated`
 
+### Post Routes
+
 #### [GET] /users/{id}
 Create a new user and open a session.
 ##### → Parameters
@@ -177,7 +181,8 @@ Query parameter validation errors result in a `{ status: 400 }` response.
 ```
 {
     user: User,
-    posts: Post[]
+    posts: Post[],
+    pages: number
 }
 ```
 
@@ -195,6 +200,21 @@ Delete a user and all associated models.
 - `id: ulid`: the id of user to delete.
 
 If the authenticated user is not a moderator or the user to delete the request will be rejected with a `{ status: 403 }` response.
+
+#### [GET] /posts
+Retrieve a list of posts
+##### → Query
+- `page?: number = 1, > 0`
+- `pageSize?: number = 12, > 0`
+
+Query parameter validation errors result in a `{ status: 400 }` response.
+##### → Response
+```
+{
+    posts: Post[] with user: User,
+    pages: number
+}
+```
 
 ## Middleware
 

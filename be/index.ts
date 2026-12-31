@@ -5,7 +5,7 @@ import morgan from "morgan"
 import type Request from "./session/Request.ts"
 
 import db, {reportIncludeReportable} from "./models/_index.ts"
-import {Op} from "sequelize";
+import {Op, Sequelize} from "sequelize";
 import SessionInterface from "./session/SessionInterface.ts";
 import validator from "validator"
 import rejectIfAuthenticated from "./middleware/rejectIfAuthenticated.ts";
@@ -226,8 +226,21 @@ app.get('/users/:id', async (req: Request, res: Response) => {
     return
   }
 
-  const posts = user.posts ?? []
-  user.posts = []
+  const posts = await app.dbi.models.Post.findAll({
+    where: {
+      userId: { [Op.eq]: id }
+    },
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    order: [
+      [ Sequelize.col('posts.createdAt'), 'DESC' ]
+    ]
+  })
+  const postCount = await app.dbi.models.Post.count({
+    where: {
+      userId: { [Op.eq]: id }
+    }
+  })
 
   if (user.isMod || req._session.id() === user.id) {
     const rulings = await user.getRulingsApplied()
@@ -241,7 +254,8 @@ app.get('/users/:id', async (req: Request, res: Response) => {
     res.json({
       status: 200,
       user: user,
-      posts: posts
+      posts: posts,
+      pages: Math.ceil(postCount / pageSize)
     }).status(200)
   }
 })
@@ -333,6 +347,50 @@ app.delete('/users/:id', rejectIfNotAuthenticated(), json(), requirePasswordAuth
   res.json({
     status: 200
   }).status(200)
+})
+
+// @ts-ignore
+app.get('/posts', async (req: Request, res: Response) => {
+  const page = req.query?.page
+    ? parseInt(req.query.page as string)
+    : 1
+  const pageSize = req.query?.pageSize
+    ? parseInt(req.query.pageSize as string)
+    : 12
+  const searchQuery = req.query?.search === undefined
+    ? ''
+    : req.query.search as string
+
+  if (page < 1 || pageSize < 1) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const postCount = await app.dbi.models.Post.count({
+    where: {
+      title: { [Op.iLike]: `%${searchQuery}%` }
+    }
+  })
+
+  const posts = await app.dbi.models.Post.findAll({
+    where: {
+      title: { [Op.iLike]: `%${searchQuery}%` }
+    },
+    limit: pageSize,
+    offset: pageSize * (page - 1),
+    include: { model: app.dbi.models.User, as: 'user' },
+    order: [
+      [ Sequelize.col('Post.created_at'), 'DESC' ]
+    ]
+  })
+
+  res.json({
+    status: 200,
+    posts: posts,
+    pages: Math.ceil(postCount / pageSize)
+  })
 })
 
 app.listen(3000)
