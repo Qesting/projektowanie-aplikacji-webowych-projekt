@@ -280,6 +280,14 @@ Update a post.
 ```
 If the authenticated user does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
 
+#### [DELETE] /posts/{id}
+Delete a post.
+##### → Middleware
+`rejectIfNotAuthenticated`
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+If the authenticated user is not a moderator and does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
+
 ## Middleware
 
 ### rejectIfAuthenticated

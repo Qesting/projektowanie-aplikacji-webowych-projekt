@@ -560,4 +560,78 @@ app.patch('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request,
   }).status(200)
 })
 
+// @ts-ignore
+app.delete('/posts/:id', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const post = await app.dbi.models.Post.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    }
+  })
+
+  if (!post) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  const authenticated = await req._session.user() as User
+
+  if (!authenticated.isMod && authenticated.id !== post.userId) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const comments = await app.dbi.models.Comment.findAll({
+    where: {
+      postId: { [Op.eq]: id }
+    },
+    attributes: [
+      'id'
+    ]
+  })
+  const commentIds = comments.map(e => e.id)
+
+  await app.dbi.models.Report.destroy({
+    where: {
+      [Op.or]: [
+        {
+          [Op.and]: {
+            reportableId: { [Op.eq]: id },
+            reportableType: { [Op.eq]: 'Post' }
+          }
+        },
+        {
+          [Op.and]: {
+            reportableId: { [Op.in]: commentIds },
+            reportableType: { [Op.eq]: 'Comment' }
+          }
+        }
+      ]
+    }
+  })
+
+  await app.dbi.models.Comment.destroy({
+    where: {
+      id: { [Op.in]: commentIds }
+    }
+  })
+
+  await post.destroy()
+
+  res.json({
+    status: 200
+  }).status(200)
+})
+
 app.listen(3000)
