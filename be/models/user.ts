@@ -12,10 +12,11 @@ import {hash} from "node:crypto";
 import {Post} from "./post.ts";
 import {Report} from "./report.ts";
 import {Ruling} from "./ruling.ts";
+import {Comment} from "./comment.ts"
 
 export class User extends Model<
-  InferAttributes<User, { omit: 'posts' | 'reportsMade' | 'reportsReviewed' | 'rulingsApplied' | 'rulingsMade' }>,
-  InferCreationAttributes<User, { omit: 'posts' | 'reportsMade' | 'reportsReviewed' | 'rulingsApplied' | 'rulingsMade' }>
+  InferAttributes<User, { omit: 'posts' | 'reportsMade' | 'reportsReviewed' | 'rulingsApplied' | 'rulingsMade' | 'comments' }>,
+  InferCreationAttributes<User, { omit: 'posts' | 'reportsMade' | 'reportsReviewed' | 'rulingsApplied' | 'rulingsMade' | 'comments' }>
 > {
   declare id: string
   declare username: string
@@ -51,6 +52,8 @@ export class User extends Model<
 
   declare rulingsMade: NonAttribute<Ruling[]>
 
+  declare comments: NonAttribute<Comment>
+
   /**
    * Overridden to hide the password
    */
@@ -80,6 +83,7 @@ export class User extends Model<
 
   static associate() {
     User.hasMany(Post, { sourceKey: 'id', foreignKey: 'userId', as: 'posts' })
+    User.hasMany(Comment, { sourceKey: 'id', foreignKey: 'userId', as: 'comments' })
     User.hasMany(Report, { sourceKey: 'id', foreignKey: 'reportedBy', as: 'reportsMade' })
     User.hasMany(Report, { sourceKey: 'id', foreignKey: 'consideredBy', as: 'reportsReviewed' })
     User.hasMany(Ruling, { sourceKey: 'id', foreignKey: 'userId', as: 'rulingsApplied' })

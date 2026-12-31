@@ -35,6 +35,7 @@ export class Post extends Model<
   }
 
   static associate() {
+    Post.belongsTo(User, { targetKey: 'id', foreignKey: 'userId', as: 'user' })
     Post.hasMany(Comment, { sourceKey: 'id', foreignKey: 'postId', as: 'comments' })
   }
 }
