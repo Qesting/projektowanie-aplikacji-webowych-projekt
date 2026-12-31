@@ -762,7 +762,80 @@ app.post('/posts/:id/comments', rejectIfNotAuthenticated(), json(), async (req: 
   })
 
   res.json({
-    status: 200
+    status: 200,
+    comment: comment
+  }).status(200)
+})
+
+// @ts-ignore
+app.patch('/posts/:pid/comments/:cid', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const postId = req.params.pid as string
+  const commentId = req.params.cid as string
+  if (!isValid(postId) || !isValid(commentId)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  const comment = await app.dbi.models.Comment.findOne({
+    where: {
+      [Op.and]: {
+        id: { [Op.eq]: commentId },
+        postId: { [Op.eq]: postId }
+      }
+    },
+    attributes: [
+      'id', 'postId', 'userId'
+    ]
+  })
+
+  if (!comment) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  if (req._session.id() !== comment.userId) {
+    res.json({
+      status: 403
+    }).status(403)
+  }
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const content = validator.trim(req.body?.content ?? '')
+
+  if (!content) {
+    error('content', 'required')
+  }
+  if (!validator.isLength(content, { max: 4096 })) {
+    error('content', 'max:4096')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  await comment.update({
+    content: content
+  })
+
+  res.json({
+    status: 200,
+    comment: comment
   }).status(200)
 })
 

@@ -18,7 +18,8 @@
         - [[PATCH] /posts/{id}](#patch-postsid)
         - [[DELETE] /posts/{id}](#delete-postsid)
     - [Comment Routes](#comment-routes)
-        - [[POST] /posts/:id/comments](#post-postsidcomments)
+        - [[POST] /posts/{id}/comments](#post-postsidcomments)
+        - [[PATCH] /posts/{pid}/comments/{cid}](#patch-postspidcommentscid)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -282,6 +283,14 @@ Update a post.
 ```
 If the authenticated user does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
 
+#### [DELETE] /posts/{id}
+Delete a post.
+##### → Middleware
+`rejectIfNotAuthenticated`
+##### → Parameters
+- `id: ulid`: the ID of the post to retrieve
+  If the authenticated user is not a moderator and does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
+
 ### Comment Routes
 
 #### [POST] /posts/{id}/comments
@@ -300,14 +309,34 @@ Create a comment for a post.
 ##### → Validation
 - `content: required; max:4096`
 - `parentId: bail; if_present:exists:comments,id`
+##### → Response
+```
+{
+    comment: Comment
+}
+```
 
-#### [DELETE] /posts/{id}
-Delete a post.
+#### [PATCH] /posts/{pid}/comments/{cid}
+Update a comment.
 ##### → Middleware
-`rejectIfNotAuthenticated`
+`rejectIfNotAuthenticated`, `express.json`
 ##### → Parameters
-- `id: ulid`: the ID of the post to retrieve
-If the authenticated user is not a moderator and does not match the `userId` column of the post, a `{ status: 403 }` response will be sent instead.
+- `pid: ulid`: the ID of the post the comment belongs to.
+- `cid: ulid`: the ID of the comment.
+##### → Request
+```
+{
+    content: string
+}
+```
+##### → Validation
+- `content: required; max:4096`
+##### → Response
+```
+{
+    comment: Comment
+}
+```
 
 ## Middleware
 
