@@ -37,7 +37,6 @@ export default class BearerToken extends Token {
     return this
   }
   validate(): boolean {
-    console.log(this._str, this._str.length, this._size)
     const regexp = new RegExp(`^[0-9a-f]{${this._size}}$`)
     return regexp.test(this._str)
   }

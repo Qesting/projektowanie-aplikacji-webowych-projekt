@@ -1,10 +1,10 @@
 import type {Session} from "../models/session.ts";
 import type {Response} from "express"
-import type {Express} from "./Express.ts";
 import type Token from "./Token.ts";
 import BearerToken from "./BearerToken.ts";
 import type Request from "./Request.ts"
 import type {User} from "../models/user.ts";
+import {BaseError} from "sequelize";
 
 const tokenTypes = { bearer: BearerToken }
 
@@ -65,7 +65,7 @@ export default class SessionInterface {
     return this
   }
   static middleware() {
-    return async (req: Request, _: Response, next: Function ) => {
+    return async (req: Request, res: Response, next: Function ) => {
       req._session = new SessionInterface()
 
       req._session._lifetime = (
@@ -78,7 +78,16 @@ export default class SessionInterface {
       const tokenType = process.env['SESSION_TOKEN_TYPE'] as keyof typeof tokenTypes
       req._session._token = new (tokenTypes[tokenType])(tokenHashAlgo)
 
-      await req._session.populate(req)
+      try {
+        await req._session.populate(req)
+      } catch (e) {
+        if (!(e instanceof BaseError)) {
+          res.sendStatus(400).json({
+            status: 400
+          })
+          return
+        }
+      }
       req._session.age()
       next()
     }
