@@ -1,12 +1,13 @@
 'use strict';
 
-import {ulid} from "ulid";
+import {monotonicFactory} from "ulid";
 
 /** @type {import('sequelize-cli').Migration} */
 export async function up(queryInterface, Sequelize) {
   const users = await queryInterface.select(null, 'users')
 
   const posts = []
+  const ulid = monotonicFactory()
 
   for (let index = 0; index < 10; ++index) {
     for (let jndex = 0; jndex < 10; ++jndex) {

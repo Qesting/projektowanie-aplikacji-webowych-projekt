@@ -1,11 +1,12 @@
 'use strict';
 
-import {ulid} from "ulid";
+import {monotonicFactory} from "ulid";
 import {hash} from "node:crypto";
 import {Op} from "sequelize";
 
 /** @type {import('sequelize-cli').Migration} */
 export async function up(queryInterface, Sequelize) {
+  const ulid = monotonicFactory()
   const user = {
     id: ulid(),
     username: 'mod',
