@@ -1,11 +1,12 @@
 'use strict';
 
-import {ulid} from "ulid";
+import {monotonicFactory} from "ulid";
 import {hash} from "node:crypto";
 
 /** @type {import('sequelize-cli').Migration} */
 export async function up(queryInterface, Sequelize) {
   const users = []
+  const ulid = monotonicFactory()
 
   for (let index = 0; index < 10; index++) {
     users.push({

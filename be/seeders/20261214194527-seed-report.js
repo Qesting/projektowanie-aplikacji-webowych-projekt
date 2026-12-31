@@ -1,6 +1,6 @@
 'use strict';
 
-import {ulid} from "ulid";
+import {monotonicFactory} from "ulid";
 
 /** @type {import('sequelize-cli').Migration} */
 export async function up(queryInterface, Sequelize) {
@@ -9,6 +9,7 @@ export async function up(queryInterface, Sequelize) {
   const comments = await queryInterface.select(null, 'comments', {limit: 10, order: Sequelize.fn('RANDOM')})
 
   const reports = []
+  const ulid = monotonicFactory()
 
   for (let index = 0; index < 10; index++) {
     const rand = Math.random()
