@@ -436,4 +436,54 @@ app.get('/posts/:id', async (req: Request, res: Response) => {
   }).status(200)
 })
 
+// @ts-ignore
+app.post('/posts', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const title = validator.trim(req.body?.title ?? '')
+  const content = validator.trim(req.body?.content ?? '')
+
+  if (!title) {
+    error('title', 'required')
+  }
+  if (!validator.isLength(title, { min: 4, max: 255 })) {
+    error('title', 'range:4,255')
+  }
+
+  if (!content) {
+    error('content', 'required')
+  }
+  if (!validator.isLength(content, { max: 65536 })) {
+    error('content', 'max:65536')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const userId = req._session.id() as string // authentication checked
+  const post = await app.dbi.models.Post.create({
+    id: ulid(),
+    userId: userId,
+    title: title,
+    content: content
+  })
+
+  res.json({
+    status: 200,
+    post: post
+  }).status(200)
+})
+
 app.listen(3000)

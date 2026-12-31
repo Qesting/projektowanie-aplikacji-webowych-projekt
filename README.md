@@ -235,6 +235,27 @@ Retrieve a specified post.
 }
 ```
 
+#### [POST] /posts
+Create a new post.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Request
+```
+{
+    title: string,
+    content: string
+}
+```
+##### → Validation
+- `title: required; range:4,255`
+- `content: required; max:65536`
+##### → Response
+```
+{
+    post: Post
+}
+```
+
 ## Middleware
 
 ### rejectIfAuthenticated
@@ -463,6 +484,7 @@ String validation powered by `validator`.
 - `unique`: eventually will be expanded to `unique:{table},{column=id}`. There must be no matches in the table for the given column and value.
 - `exists`: eventually `exists:{table},{column=id}`. There must already be an entry within the specified table that matches the column and value.
 - `confirm`: there must be a `{field}Confirm` field in the request body whose value equals that of the given field.
+- `max:{length}`: the field must be no longer than `length` characters. Expansion planned as with `range`.
 
 ### Password Validation
 
