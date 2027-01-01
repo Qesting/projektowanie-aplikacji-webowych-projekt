@@ -388,6 +388,21 @@ If it is equal to the ID of the authenticated user, the request will be rejected
 }
 ```
 
+#### [GET] /users/{id}/rulings
+See moderator rulings on the user.
+##### → Middleware
+`rejectIfNotAuthenticated`, `rejectIfNotMod`
+##### → Parameters
+- `id: ulid`: the ID of the user.
+  If it is equal to the ID of the authenticated user, the request will be rejected with a `{ status: 403 }` response.
+##### → Response
+```
+{
+    user: User,
+    rulings: Ruling[] with reviewer: User
+}
+```
+
 ## Middleware
 
 ### rejectIfAuthenticated

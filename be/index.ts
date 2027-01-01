@@ -982,7 +982,7 @@ app.post('/report', rejectIfNotAuthenticated(), json(), async (req: Request, res
 })
 
 // @ts-ignore
-app.get('/user/:id/reports', rejectIfNotAuthenticated(), rejectIfNotMod(), async (req: Request, res: Response) => {
+app.get('/users/:id/reports', rejectIfNotAuthenticated(), rejectIfNotMod(), async (req: Request, res: Response) => {
   const id = req.params.id as string
   if (!isValid(id)) {
     res.json({
@@ -1011,7 +1011,6 @@ app.get('/user/:id/reports', rejectIfNotAuthenticated(), rejectIfNotMod(), async
     return
   }
 
-  // a raw query in order to select all reports at once without retrieving any additional data
   const reports = await app.dbi.models.Report.findAll({
     include: [
       {
@@ -1055,6 +1054,53 @@ app.get('/user/:id/reports', rejectIfNotAuthenticated(), rejectIfNotMod(), async
     status: 200,
     user: user,
     reports: reports
+  }).status(200)
+})
+
+// @ts-ignore
+app.get('/users/:id/rulings', rejectIfNotAuthenticated(), rejectIfNotMod(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  if (id === req._session.id()) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const user = await app.dbi.models.User.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    }
+  })
+
+  if (!user) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  const rulings = await app.dbi.models.Ruling.findAll({
+    include: {
+      model: app.dbi.models.User,
+      as: 'reviewer'
+    },
+    where: {
+      userId: { [Op.eq]: id }
+    }
+  })
+
+  res.json({
+    status: 200,
+    user: user,
+    rulings: rulings
   }).status(200)
 })
 
