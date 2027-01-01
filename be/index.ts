@@ -242,8 +242,17 @@ app.get('/users/:id', async (req: Request, res: Response) => {
     }
   })
 
-  if (user.isMod || req._session.id() === user.id) {
-    const rulings = await user.getRulingsApplied()
+  const authenticated = await req._session.user()
+
+  if (authenticated?.isMod || authenticated?.id === user.id) {
+    const rulings = await app.dbi.models.Ruling.findAll({
+      where: {
+        [Op.and]: {
+          userId: { [Op.eq]: user.id },
+          isActive: { [Op.eq]: true }
+        }
+      }
+    })
     res.json({
       status: 200,
       user: user,
@@ -884,6 +893,87 @@ app.delete('/posts/:pid/comments/:cid', rejectIfNotAuthenticated(), json(), asyn
   })
 
   await comment.destroy()
+
+  res.json({
+    status: 200
+  }).status(200)
+})
+
+// @ts-ignore
+app.post('/report', rejectIfNotAuthenticated(), json(), async (req: Request, res: Response) => {
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const reportableId = validator.trim(req.body?.reportableId ?? '')
+  const reportableType = validator.trim(req.body?.reportableType ?? '')
+  const reason = validator.trim(req.body?.reason ?? '')
+
+  const isValidUlid = isValid(reportableId)
+  if (!reportableId) {
+    error('reportableId', 'required')
+  } else if (!isValidUlid) {
+    error('reportableId', 'ulid')
+  }
+
+  if (!reportableType) {
+    error('reportableType', 'required')
+  }
+
+  if (reportableType === 'Post') {
+    if (isValidUlid) {
+      const postExists = (await app.dbi.models.Post.count({
+        where: {
+          id: {[Op.eq]: reportableId}
+        }
+      })) === 1
+      if (!postExists) {
+        error('reportableId', 'exists:posts,id')
+      }
+    }
+  } else if (reportableType === 'Comment') {
+    if (isValidUlid) {
+      const commentExists = (await app.dbi.models.Comment.count({
+        where: {
+          id: {[Op.eq]: reportableId}
+        }
+      })) === 1
+      if (!commentExists) {
+        error('reportableId', 'exists:comments,id')
+      }
+    }
+  } else {
+    error('reportableType', 'in:Post,Comment')
+  }
+
+  if (!reason) {
+    error('reason', 'required')
+  }
+  if (!validator.isLength(reason, { min: 10, max: 255 })) {
+    error('reason', 'range:10,255')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const userId = req._session.id() as string
+  const report = await app.dbi.models.Report.create({
+    id: ulid(),
+    reportableId: reportableId,
+    reportableType: reportableType as unknown as 'Post'|'Comment',
+    reportedBy: userId,
+    reason: reason
+  })
 
   res.json({
     status: 200

@@ -21,6 +21,8 @@
         - [[POST] /posts/{id}/comments](#post-postsidcomments)
         - [[PATCH] /posts/{pid}/comments/{cid}](#patch-postspidcommentscid)
         - [[DELETE] /posts/{pid}/comments/{cid}](#delete-postspidcommentscid)
+    - [Moderation Routes](#moderation-routes)
+        - [[POST] /report](#post-report)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -200,6 +202,8 @@ If the currently authenticated user is the same as the requested one or is a mod
 rulings: Ruling[]
 ```
 
+This field contains active moderator rulings applied to the user.
+
 #### [DELETE] /users/{id}
 Delete a user and all associated models.
 ##### → Middleware
@@ -346,6 +350,27 @@ Delete a comment.
 ##### → Parameters
 - `pid: ulid`: the ID of the post the comment belongs to.
 - `cid: ulid`: the ID of the comment.
+
+### Moderation Routes
+
+#### [POST] /report
+Report a post or comment.
+##### → Middleware
+`rejectIfNotAuthenticated`, `express.json`
+##### → Request
+```
+{
+    reportableId: ulid,
+    reportableType: 'Post'|'Comment',
+    reason: string
+}
+```
+##### → Validation
+- `reason: required; range:10,255`
+- `reportableType: required; in:Post,Comment`
+- `reportableId: bail; required; ulid`
+  - `reportableType == Post => exists:posts,id`
+  - `reportableType == Comment => exists:comments,id`
 
 ## Middleware
 
