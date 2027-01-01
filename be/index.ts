@@ -1104,4 +1104,159 @@ app.get('/users/:id/rulings', rejectIfNotAuthenticated(), rejectIfNotMod(), asyn
   }).status(200)
 })
 
+// @ts-ignore
+app.post('/users/:id/rulings', rejectIfNotAuthenticated(), rejectIfNotMod(), json(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  if (id === req._session.id()) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const user = await app.dbi.models.User.findOne({
+    where: {
+      id: {[Op.eq]: id}
+    }
+  })
+
+  if (!user) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  const errors: Record<string, string[]> = {}
+  const error = (field: string, err: string) => {
+    if (errors[field] === undefined) {
+      errors[field] = [err]
+    } else {
+      errors[field].push(err)
+    }
+  }
+
+  const reason = validator.trim(req.body?.reason ?? '')
+  const type = validator.trim(req.body?.type ?? '')
+  const until = validator.trim(req.body?.until ?? '')
+
+  if (!reason) {
+    error('reason', 'required')
+  }
+  if (!validator.isLength(reason, { min: 10, max: 255 })) {
+    error('reason', 'max:10,255')
+  }
+
+  if (!type) {
+    error('type', 'required')
+  }
+  if (type !== 'NONE' && type !== 'WARN' && type !== 'SUSP' && type !== 'BAN') {
+    error('type', 'in:NONE,WARN,SUSP,BAN')
+  }
+
+  if (!until) {
+    error('until', 'required')
+  }
+
+  let untilDate: Temporal.Instant|null = null
+  try {
+    untilDate = Temporal.Instant.from(until)
+  } catch (e) {
+    if (e instanceof RangeError) {
+      error('until', 'date')
+    }
+  }
+
+  if (!untilDate || Temporal.Instant.compare(untilDate, Temporal.Now.instant()) !== 1) {
+    error('until', 'future')
+  }
+
+  if (Object.keys(errors).length) {
+    res.json({
+      status: 400,
+      errors: errors
+    }).status(400)
+    return
+  }
+
+  const ruling = type === 'NONE'
+    ? null
+    : await app.dbi.models.Ruling.create({
+      id: ulid(),
+      type: type as unknown as 'WARN'|'SUSP'|'BAN',
+      reason: reason,
+      appliedBy: req._session.id() as string,
+      userId: user.id,
+      isActive: true,
+      activeUntil: (untilDate as Temporal.Instant).toString()
+    })
+
+  const reports = await app.dbi.models.Report.findAll({
+    include: [
+      {
+        model: app.dbi.models.Post,
+        as: 'post',
+        attributes: [
+          'id', 'userId'
+        ]
+      },
+      {
+        model: app.dbi.models.Comment,
+        as: 'comment',
+        attributes: []
+      },
+      {
+        model: app.dbi.models.User,
+        as: 'reporter',
+        attributes: []
+      }
+    ],
+    where: {
+      [Op.or]: [
+        {
+          '$post.id$': { [Op.not]: null },
+          '$post.user_id$': { [Op.eq]: id }
+        },
+        {
+          '$comment.id$': { [Op.not]: null },
+          '$comment.user_id$': { [Op.eq]: id }
+        }
+      ],
+      isActive: { [Op.is]: true }
+    },
+    attributes: [
+      'id'
+    ]
+  })
+
+  const reportIds = reports.map(e => e.id)
+
+  await app.dbi.models.Report.update({
+    isActive: false,
+    consideredBy: req._session.id()
+  }, {
+    where: {
+      id: { [Op.in]: reportIds }
+    }
+  })
+
+  res.json({
+    status: 200,
+    ruling: ruling
+      ? {
+          ...ruling.get(),
+          user: user,
+          reviewer: await req._session.user() as User
+        }
+      : null
+  }).status(200)
+})
+
 app.listen(3000)

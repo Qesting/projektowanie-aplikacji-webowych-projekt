@@ -15,6 +15,8 @@ export class Ruling extends Model<
   declare appliedBy: string
   declare reason: string
   declare type: 'WARN'|'SUSP'|'BAN'
+  declare isActive: boolean
+  declare activeUntil: string
 
   declare user: NonAttribute<User>
   declare getUser: BelongsToGetAssociationMixin<User>
@@ -55,6 +57,14 @@ export default (sequelize: Sequelize, DataTypes: EDataTypes) => {
     type: {
       type: DataTypes.ENUM,
       values: ['WARN', 'SUSP', 'BAN']
+    },
+    isActive: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: true
+    },
+    activeUntil: {
+      type: DataTypes.DATE,
+      allowNull: false
     }
   }, {
     sequelize,

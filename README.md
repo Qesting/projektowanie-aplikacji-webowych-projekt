@@ -403,6 +403,32 @@ See moderator rulings on the user.
 }
 ```
 
+#### [POST] /users/{id}/rulings
+Create a new ruling. Sets all active reports for the user to inactive and their reviewer to the authenticated user.
+##### → Middleware
+`rejectIfNotAuthenticated`, `rejectIfNotMod`, `express.json`
+##### → Parameters
+- `id: ulid`: the ID of the user.
+  If it is equal to the ID of the authenticated user, the request will be rejected with a `{ status: 403 }` response.
+##### → Request
+```
+{
+    reason: string,
+    type: 'NONE'|'WARN'|'SUSP'|'BAN',
+    until: date
+}
+```
+##### → Validation
+- `reason: required; range:10,255`
+- `type: required; in:NONE,WARN,SUSP,BAN`
+- `until: required; date; future`
+##### → Response
+```
+{
+    ruling: Ruling
+}
+```
+
 ## Middleware
 
 ### rejectIfAuthenticated
@@ -638,7 +664,8 @@ String validation powered by `validator`.
 - `max:{length}`: the field must be no longer than `length` characters. Expansion planned as with `range`.
 - `if_present:{rule}`: resolve the given `rule` only if the field is present in the request.
 - `bail`: does not validate by itself and as such is not returned as an error code. The validation of the field will end on the first error instead of resolving all rules.
-
+- `ulid`: the value must be a valid ULID.
+- `date`: the value must be an [RFC 9557](https://datatracker.ietf.org/doc/rfc9557/) date string.
 ### Password Validation
 
 - `password.mixedCase`: the value of the field must contain at least one uppercase and one lowercase letter. Uses Unicode–aware RegExp to match non–ASCII letters.
