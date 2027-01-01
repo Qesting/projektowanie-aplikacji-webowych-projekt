@@ -24,6 +24,8 @@
     - [Moderation Routes](#moderation-routes)
         - [[POST] /report](#post-report)
         - [[GET] /users/{id}/reports](#get-usersidreports)
+        - [[GET] /users/{id}/rulings](#get-usersidrulings)
+        - [[POST] /users/{id}/rulings](#post-usersidrulings)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
