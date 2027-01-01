@@ -393,6 +393,10 @@ Functionally incorporates similar checks to [rejectIfNotAuthenticated](#rejectif
 Therefore, **rejectIfNotAuthenticated** may still be used in the stack to terminate misformed requests before `express.json` is called.
 In case of a correct request the performance overhead will be minimal as **rejectIfNotAuthenticated** does not load the user from the database and depends on a single check.
 
+### rejectIfNotMod
+The authenticated user must be a moderator, that is have their `isMod` field set to `true`. 
+Unless that is the case, the request will be rejected with a `{ status: 403 }` response.
+
 ## Session API
 Inspired by the [Laravel session interface](https://api.laravel.com/docs/13.x/Illuminate/Contracts/Session/Session.html).
 
