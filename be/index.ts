@@ -13,6 +13,7 @@ import {isValid, ulid} from "ulid";
 import rejectIfNotAuthenticated from "./middleware/rejectIfNotAuthenticated.ts";
 import requirePasswordAuthentication from "./middleware/requirePasswordAuthentication.ts";
 import type {User} from "./models/user.ts";
+import rejectIfNotMod from "./middleware/rejectIfNotMod.ts";
 
 const app: Express = express(db)
 app.dbi = db
@@ -977,6 +978,83 @@ app.post('/report', rejectIfNotAuthenticated(), json(), async (req: Request, res
 
   res.json({
     status: 200
+  }).status(200)
+})
+
+// @ts-ignore
+app.get('/user/:id/reports', rejectIfNotAuthenticated(), rejectIfNotMod(), async (req: Request, res: Response) => {
+  const id = req.params.id as string
+  if (!isValid(id)) {
+    res.json({
+      status: 400
+    }).status(400)
+    return
+  }
+
+  if (id === req._session.id()) {
+    res.json({
+      status: 403
+    }).status(403)
+    return
+  }
+
+  const user = await app.dbi.models.User.findOne({
+    where: {
+      id: { [Op.eq]: id }
+    }
+  })
+
+  if (!user) {
+    res.json({
+      status: 404
+    }).status(404)
+    return
+  }
+
+  // a raw query in order to select all reports at once without retrieving any additional data
+  const reports = await app.dbi.models.Report.findAll({
+    include: [
+      {
+        model: app.dbi.models.Post,
+        as: 'post',
+        attributes: [
+          'id', 'userId'
+        ]
+      },
+      {
+        model: app.dbi.models.Comment,
+        as: 'comment',
+        attributes: [
+          'id', 'userId'
+        ]
+      },
+      {
+        model: app.dbi.models.User,
+        as: 'reporter',
+        attributes: [
+          'id', 'username'
+        ]
+      }
+    ],
+    where: {
+      [Op.or]: [
+        {
+            '$post.id$': { [Op.not]: null },
+            '$post.user_id$': { [Op.eq]: id }
+        },
+        {
+            '$comment.id$': { [Op.not]: null },
+            '$comment.user_id$': { [Op.eq]: id }
+        }
+      ],
+      isActive: { [Op.is]: true }
+    }
+  })
+
+  res.json({
+    status: 200,
+    user: user,
+    reports: reports
   }).status(200)
 })
 

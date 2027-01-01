@@ -23,6 +23,7 @@
         - [[DELETE] /posts/{pid}/comments/{cid}](#delete-postspidcommentscid)
     - [Moderation Routes](#moderation-routes)
         - [[POST] /report](#post-report)
+        - [[GET] /users/{id}/reports](#get-usersidreports)
 - [Middleware](#middleware)
     - [rejectIfAuthenticated](#rejectifauthenticated)
     - [rejectIfNotAuthenticated](#rejectifnotauthenticated)
@@ -371,6 +372,21 @@ Report a post or comment.
 - `reportableId: bail; required; ulid`
   - `reportableType == Post => exists:posts,id`
   - `reportableType == Comment => exists:comments,id`
+
+#### [GET] /users/{id}/reports
+See active reports on the user.
+##### → Middleware
+`rejectIfNotAuthenticated`, `rejectIfNotMod`
+##### → Parameters
+- `id: ulid`: the ID of the user. 
+If it is equal to the ID of the authenticated user, the request will be rejected with a `{ status: 403 }` response.
+##### → Response
+```
+{
+    user: User,
+    reports: Report[] with user, reportable: Comment|Post
+}
+```
 
 ## Middleware
 
